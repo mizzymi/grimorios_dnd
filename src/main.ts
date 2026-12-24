@@ -1,5 +1,6 @@
 import './estilo.css';
 import { ALFABETOS } from './alfabetos';
+import { alinear, distribuir, iman, union, type Eje, type Referencia, type Sitio } from './alinear';
 import { clean, store, upgrade } from './almacen';
 import { FIG, SYM } from './art';
 import { DEL_SIMBOLO, ELEMENTOS, ORIGINAL, PALETA, claveImagen, getPixels, imageUrl, type Pixeles } from './elementos';
@@ -7,17 +8,35 @@ import { alfabeto } from './letras';
 import { TIPOS, getPaper, inkFor, type Fondo } from './papel';
 import { makePDF, type ImagenPDF, type PaginaPDF } from './pdf';
 import { BORDERS, C, PAGES, S, STYLES, T, book, keyEl, newPage, page, sample, uid } from './plantillas';
-import { H, W, border, el, matrix } from './render';
-import type { Capa, ElImagen, Elemento, Grimorio, Pagina, Punto } from './tipos';
+import { H, MARCO, W, border, el, matrix } from './render';
+import type { Capa, ElImagen, Elemento, Grimorio, Marco4, Matriz, Pagina, Punto } from './tipos';
 
 type Vista = 'add' | 'edit' | 'page' | 'books';
-interface Arrastre {
+/** Cambiar el tamaño o girar un elemento. */
+interface Tirador {
   k: string;
   p: Punto;
   e: Elemento;
   h: number;
-  id: number;
 }
+/** Mover todo lo seleccionado, con las líneas a las que se pega. */
+interface Mover {
+  k: 'mover';
+  p: Punto;
+  es: { e: Elemento; x: number; y: number; h: number; g: Element | null }[];
+  caja: Marco4;
+  lineas: [number[], number[]];
+  tocado: string;
+  moved: boolean;
+}
+/** Recuadro que selecciona lo que queda dentro. */
+interface Recuadro {
+  k: 'recuadro';
+  p: Punto;
+  antes: string[];
+  cajas: [string, Marco4][];
+}
+type Gesto = Tirador | Mover | Recuadro;
 declare global {
   interface Window {
     claude?: {
@@ -35,7 +54,9 @@ const clone = <O>(o: O): O => JSON.parse(JSON.stringify(o)) as O;
 const papers: Partial<Record<string, Fondo>> = {}; // fondos ya generados
 let G: Grimorio;
 let cur = 0,
-  sel: string | null = null,
+  sels: string[] = [], // elementos seleccionados
+  varios = false, // cada toque añade o quita de la selección
+  ref: Referencia = 'sel',
   tab: Vista = 'add',
   read = false,
   zoom = 1,
@@ -81,7 +102,10 @@ const paths = (ls: Capa[]) =>
     )
     .join('');
 const P = () => G.pages[cur]!,
-  E = () => P().els.find((e) => e.id === sel);
+  /** Lo seleccionado, en el orden de la página. */
+  SEL = () => P().els.filter((e) => sels.includes(e.id)),
+  /** El elemento que se está editando: solo cuando hay uno. */
+  E = () => (sels.length === 1 ? SEL()[0] : undefined);
 const body = (e: Elemento, p: Pagina, r: boolean) => {
   const o = el(e, inkFor(p.paper), r),
     im =
@@ -94,7 +118,7 @@ const back = (p: Pagina): string =>
   (papers[p.paper]
     ? `<image href="${papers[p.paper]!.url}" width="${W}" height="${H}" preserveAspectRatio="none"/>`
     : (void loadPaper(p.paper), '')) +
-  paths(border(p.border, inkFor(p.paper), read && alfabeto(p.blang).magic ? 'libro' : p.blang, p.bphrase));
+  paths(border(p, inkFor(p.paper), read && alfabeto(p.blang).magic ? 'libro' : p.blang));
 const loadPaper = (id: string) =>
   getPaper(id).then((x) => {
     if (!papers[id]) {
@@ -111,7 +135,7 @@ let svg: SVGSVGElement;
 function draw(): void {
   if (!svg) {
     $('stage').innerHTML =
-      `<svg id="page" viewBox="0 0 ${W} ${H}" role="group" aria-label="Página del grimorio"><g id="g-back"></g><g id="g-els" style="isolation:auto"></g><g id="g-sel"></g></svg>`;
+      `<svg id="page" viewBox="0 0 ${W} ${H}" role="group" aria-label="Página del grimorio"><g id="g-back"></g><g id="g-els" style="isolation:auto"></g><g id="g-sel"></g><g id="g-guias" pointer-events="none"></g></svg>`;
     svg = document.querySelector<SVGSVGElement>('#page')!;
     wire();
     size();
@@ -131,17 +155,51 @@ function touch(e: Elemento): void {
   g.innerHTML = b.h;
   marks();
 }
+const AZUL = '#2f6bff';
+/** Unidades de página que ocupa un píxel de pantalla. */
+const px = () => W / svg.getBoundingClientRect().width;
+const esquinas = (m: Matriz, [x0, y0, x1, y1]: Marco4): Marco4 => {
+  const q = [
+    [x0, y0],
+    [x1, y0],
+    [x1, y1],
+    [x0, y1],
+  ].map(([x, y]) => [m[0] * x! + m[2] * y! + m[4], m[1] * x! + m[3] * y! + m[5]] as const);
+  return union(q.map(([x, y]) => [x, y, x, y]));
+};
+/** Lo que ocupa a la vista. En los textos cuenta la tinta y no la caja, que suele sobrar por un lado. */
+function bounds(e: Elemento): Marco4 {
+  const o = el(e, (c) => c, read);
+  let b: Marco4 = [0, 0, e.w, o.h];
+  if (e.t === 'text') {
+    const d = o.layers.map((l) => (l.stroke ? '' : l.d)).join('');
+    if (d) {
+      const t = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      t.setAttribute('d', d);
+      $('g-guias').append(t);
+      const r = t.getBBox();
+      t.remove();
+      b = [r.x, r.y, r.x + r.width, r.y + r.height];
+    }
+  }
+  return esquinas(matrix(e, o.h), b);
+}
+const frame = (b: Marco4, u: number, dash = false) =>
+  `<rect x="${b[0]}" y="${b[1]}" width="${b[2] - b[0]}" height="${b[3] - b[1]}" fill="none" stroke="${AZUL}" stroke-width="${1.5 * u}"${dash ? ` stroke-dasharray="${5 * u} ${4 * u}"` : ''} pointer-events="none"/>`;
 function marks(): void {
+  $('g-guias').innerHTML = '';
   const e = E();
   if (!e) {
-    $('g-sel').innerHTML = '';
+    const b = SEL().map(bounds),
+      u = px();
+    $('g-sel').innerHTML = b.length ? b.map((r) => frame(r, u)).join('') + frame(union(b), u, true) : '';
     return;
   }
   const o = el(e, inkFor(P().paper), read),
-    u = W / svg.getBoundingClientRect().width,
+    u = px(),
     r = 7 * u,
     big = 20 * u,
-    a = '#2f6bff',
+    a = AZUL,
     h = o.h,
     w = o.w;
   const dot = (k: string, x: number, y: number, c: string) =>
@@ -204,7 +262,7 @@ function travel(a: string[], b: string[]) {
   last = a.pop()!;
   [G.pages, G.title] = JSON.parse(last) as [Pagina[], string];
   cur = Math.min(cur, G.pages.length - 1);
-  if (!E()) sel = null;
+  sels = SEL().map((e) => e.id);
   $i('titulo').value = G.title;
   draw();
   strip(true);
@@ -233,14 +291,23 @@ const symOpts = (v: string) => {
     .map(([n, o]) => `<optgroup label="${esc(n)}">${opts(o, v)}</optgroup>`)
     .join('');
 };
-const swatches = (k: string, l: string, v: string, n: Record<string, string>) => {
-  const i = inkFor(P().paper);
-  return `<h3>${l}</h3><div class="cols${Object.keys(n).length > 20 ? ' many' : ''}">${Object.entries(n)
+// Paletas plegables: la fila enseña el color actual y al abrirla salen todos.
+const RUEDA = 'conic-gradient(#c8432b,#e2a13a,#7f9a4b,#3f8f88,#6a62a8,#c8432b)';
+let openPalette = '';
+const swatches = (k: string, l: string, v: string, n: Record<string, string>, special: Record<string, string> = {}) => {
+  const i = inkFor(P().paper),
+    show = (c: string) => special[c] ?? (c === ORIGINAL || c === DEL_SIMBOLO ? RUEDA : i(c)),
+    own = !(v in n);
+  return `<details class="pal" data-pal="${k}"${openPalette === k ? ' open' : ''}><summary id="pal-${k}">${l}<i style="--c:${show(v)}"></i></summary><div class="cols">${Object.entries(
+    n,
+  )
     .map(
       ([c, name]) =>
-        `<button data-col="${k}" data-v="${c}" style="--c:${c === ORIGINAL || c === DEL_SIMBOLO ? 'conic-gradient(#c8432b,#e2a13a,#7f9a4b,#3f8f88,#6a62a8,#c8432b)' : i(c)}" aria-label="${name}" title="${name}" aria-pressed="${c === v}"></button>`,
+        `<button data-col="${k}" data-v="${c}" style="--c:${show(c)}" aria-label="${name}" title="${name}" aria-pressed="${c === v}"></button>`,
     )
-    .join('')}</div>`;
+    .join(
+      '',
+    )}</div><label class="own">Otro color<input type="color" id="f-${k}" data-k="${k}" value="${/^#/.test(show(v)) ? show(v) : '#7a3b2e'}"${own ? ' data-on' : ''}></label></details>`;
 };
 const F = {
   range: (k: string, l: string, v: number, a: number, b: number, s = 1, u = '') =>
@@ -249,21 +316,28 @@ const F = {
   txt: (k: string, l: string, v: string) => `<label>${l}<input id="f-${k}" data-k="${k}" value="${esc(v)}"></label>`,
   chk: (k: string, l: string, v: number) =>
     `<label class="chk"><input type="checkbox" id="f-${k}" data-k="${k}"${v ? ' checked' : ''}>${l}</label>`,
-  col: (k: string, l: string, v: string, original = false) =>
-    swatches(k, l, v, {
-      ...(original && { [ORIGINAL]: 'Colores originales' }),
-      tinta: 'Tinta',
-      sangre: 'Sangre',
-      lapis: 'Lapislázuli',
-      oro: 'Oro',
-      verde: 'Verde',
-      sepia: 'Sepia',
-      ...Object.fromEntries(
-        ([0, 1] as const).flatMap((i) =>
-          ELEMENTOS.map((id) => [PALETA[id]![i], `${SYM[id]!.name}, ${i ? 'secundario' : 'primario'}`]),
+  /** first: opción especial que va delante, como [valor, nombre, color que enseña]. */
+  col: (k: string, l: string, v: string, first?: [string, string, string]) =>
+    swatches(
+      k,
+      l,
+      v,
+      {
+        ...(first && { [first[0]]: first[1] }),
+        tinta: 'Tinta',
+        sangre: 'Sangre',
+        lapis: 'Lapislázuli',
+        oro: 'Oro',
+        verde: 'Verde',
+        sepia: 'Sepia',
+        ...Object.fromEntries(
+          ([0, 1] as const).flatMap((i) =>
+            ELEMENTOS.map((id) => [PALETA[id]![i], `${SYM[id]!.name}, ${i ? 'secundario' : 'primario'}`]),
+          ),
         ),
-      ),
-    }),
+      },
+      first && { [first[0]]: first[2] },
+    ),
   /** Colores de los elementos: which 0 da los primarios y 1 los secundarios. */
   elem: (k: string, l: string, v: string, which: 0 | 1) =>
     swatches(k, l, v, {
@@ -320,6 +394,52 @@ const label = (e: Elemento) =>
         ? 'Círculo: ' + (e.outer || STYLES[e.style]!)
         : NAMES[e.t];
 
+// Cada icono: una línea guía y dos barras. Los verticales son los mismos girados.
+const ICONOS: [accion: string, nombre: string, dibujo: string, girado: boolean][] = [
+  ['a:0:0', 'Alinear a la izquierda', 'M4 3V21M8 8H20M8 16H15', false],
+  ['a:0:0.5', 'Centrar a lo ancho', 'M12 3V21M5 8H19M8 16H16', false],
+  ['a:0:1', 'Alinear a la derecha', 'M20 3V21M4 8H16M9 16H16', false],
+  ['a:1:0', 'Alinear arriba', 'M4 3V21M8 8H20M8 16H15', true],
+  ['a:1:0.5', 'Centrar a lo alto', 'M12 3V21M5 8H19M8 16H16', true],
+  ['a:1:1', 'Alinear abajo', 'M20 3V21M4 8H16M9 16H16', true],
+];
+const alignBox = (n: number) =>
+  `<h3>${n > 1 ? 'Alinear' : 'Alinear en la página'}</h3>` +
+  (n > 1
+    ? F.sel(
+        'ref',
+        'Respecto a',
+        opts({ sel: 'Lo seleccionado', pagina: 'La página, cada uno', conjunto: 'La página, todo junto' }, ref),
+      )
+    : '') +
+  `<div class="ali">${ICONOS.map(
+    ([a, t, d, v]) =>
+      `<button data-ali="${a}" aria-label="${t}" title="${t}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"${v ? ' transform="matrix(0 1 1 0 0 0)"' : ''}/></svg></button>`,
+  ).join('')}</div>` +
+  (n > 1
+    ? `<h3>Repartir con el mismo hueco</h3><div class="two dis"><button data-ali="d:0"${canSpread(n) ? '' : ' disabled'}>A lo ancho</button><button data-ali="d:1"${canSpread(n) ? '' : ' disabled'}>A lo alto</button></div>` +
+      (canSpread(n) ? '' : '<p class="note">Selecciona tres o más para repartirlos.</p>')
+    : '');
+// Entre dos cosas no hay nada que repartir, salvo que se lleven a los márgenes de la página.
+const canSpread = (n: number) => n > 2 || (n === 2 && ref === 'pagina');
+const pickBox = () =>
+  `<h2>Seleccionar varios</h2><div class="two"><button data-act="varios" aria-pressed="${varios}">Elegir tocando</button><button data-act="todo"${P().els.length ? '' : ' disabled'}>Seleccionar todo</button></div><p class="note">${varios ? 'Toca cada elemento para añadirlo o quitarlo.' : 'Con ratón: Mayús y clic, o arrastra un recuadro desde un hueco vacío.'}</p>`;
+/** La página sin el margen que ocupan los marcos. */
+const HOJA: Marco4 = [64, 64, W - 64, H - 64];
+function align(a: string): void {
+  const [k, eje, s] = a.split(':'),
+    x = +eje! as Eje,
+    es = SEL(),
+    cajas = es.map(bounds),
+    r = es.length > 1 ? ref : 'pagina',
+    d = k === 'd' ? distribuir(cajas, x, r, HOJA) : alinear(cajas, x, +s! as Sitio, r, HOJA);
+  es.forEach((e, i) => {
+    e[x ? 'y' : 'x'] += d[i]!;
+  });
+  draw();
+  commit();
+}
+
 const VIEWS: Record<Vista, () => string> = {
   add: () => `<h2>Escritura</h2><div class="two">${[
     ['pluma', 'Dracónico a pluma'],
@@ -340,9 +460,15 @@ const VIEWS: Record<Vista, () => string> = {
       <h2>Símbolos</h2><input id="buscar" type="search" placeholder="Buscar: fuego, rayo, sombra…" aria-label="Buscar símbolo" value="${esc(q)}"><div id="symgrid">${symGrid()}</div>
       <h2>Tus dibujos</h2><button data-act="img">Subir una imagen</button><p class="note">Los dibujos con fondo blanco se funden con el pergamino.</p>`,
   edit: () => {
-    const e = E();
+    const e = E(),
+      n = SEL().length;
+    if (n > 1)
+      return (
+        `<h2>${n} elementos seleccionados</h2>${alignBox(n)}<p class="note">Arrastra uno y se mueven todos.</p>` +
+        `<div class="two"><button data-act="up">Traer delante</button><button data-act="down">Llevar detrás</button><button data-act="dup">Duplicar</button><button data-act="del">Eliminar</button></div>${pickBox()}`
+      );
     if (!e)
-      return `<h2>Elementos de la página</h2>${
+      return `${pickBox()}<h2>Elementos de la página</h2>${
         P().els.length
           ? `<div class="lay">${[...P().els]
               .reverse()
@@ -363,6 +489,14 @@ const VIEWS: Record<Vista, () => string> = {
           opts({ 0: 'Ninguna', 1: 'Solo la primera', 2: 'En cada párrafo' }, e.cap || 0),
         ) +
         (e.cap ? F.col('capColor', 'Color de la inicial', e.capColor) : '') +
+        (e.ul && !e.vert ? F.col('ulColor', 'Color del subrayado', e.ulColor) : '') +
+        (e.tr && !e.vert
+          ? F.col('trColor', 'Color de la traducción', e.trColor, [
+              'igual',
+              'Como la letra',
+              inkFor(P().paper)(e.color),
+            ])
+          : '') +
         (e.vert
           ? ''
           : F.sel('align', 'Alineación', opts({ left: 'Izquierda', center: 'Centro', right: 'Derecha' }, e.align))) +
@@ -371,13 +505,13 @@ const VIEWS: Record<Vista, () => string> = {
         (e.vert
           ? ''
           : F.chk('tr', 'Traducción pequeña debajo', e.tr) +
-            F.chk('ul', 'Subrayado en rojo', e.ul) +
+            F.chk('ul', 'Subrayado', e.ul) +
             F.chk('wob', 'Pulso de escribano', e.wob));
     if (e.t === 'sym')
       h +=
         F.sel('sym', 'Símbolo', symOpts(e.sym)) +
         F.range('w', 'Tamaño', Math.round(e.w), 12, 290) +
-        F.col('color', 'Color', e.color, true);
+        F.col('color', 'Color', e.color, [ORIGINAL, 'Colores originales', RUEDA]);
     if (e.t === 'circle')
       h +=
         F.sel('style', 'Estilo', opts(STYLES, e.style)) +
@@ -417,12 +551,15 @@ const VIEWS: Record<Vista, () => string> = {
       h +=
         F.sel('lang', 'Alfabeto', langs(e.lang)) +
         F.range('w', 'Tamaño', Math.round(e.w), 150, 540) +
-        F.col('color', 'Color', e.color);
+        F.col('color', 'Color de las runas', e.color) +
+        F.col('color2', 'Color de las letras', e.color2);
     if (e.t === 'img') h += F.chk('mul', 'Fundir con el papel', e.mul);
     return (
       h +
       F.range('rot', 'Giro', Math.round(e.rot), -180, 180, 1, '°') +
-      `<div class="two"><button data-act="up">Traer delante</button><button data-act="down">Llevar detrás</button><button data-act="dup">Duplicar</button><button data-act="del">Eliminar</button></div>`
+      alignBox(1) +
+      `<div class="two"><button data-act="up">Traer delante</button><button data-act="down">Llevar detrás</button><button data-act="dup">Duplicar</button><button data-act="del">Eliminar</button></div>` +
+      pickBox()
     );
   },
   page: () => {
@@ -431,6 +568,18 @@ const VIEWS: Record<Vista, () => string> = {
       `<h2>Página ${cur + 1} de ${G.pages.length}</h2>` +
       F.sel('p.paper', 'Papel', opts(Object.fromEntries(Object.entries(TIPOS).map(([k, t]) => [k, t.name])), p.paper)) +
       F.sel('p.border', 'Marco', opts(BORDERS, p.border)) +
+      (MARCO[p.border]
+        ? F.col('p.bcolor', 'Color del marco', p.bcolor, [
+            'marco',
+            'El propio del marco',
+            inkFor(p.paper)(MARCO[p.border]![0]),
+          ]) +
+          F.col('p.bcolor2', 'Color de los remates', p.bcolor2, [
+            'marco',
+            'El propio del marco',
+            inkFor(p.paper)(MARCO[p.border]![1]),
+          ])
+        : '') +
       (p.border === 'runas'
         ? F.txt('p.bphrase', 'Frase del marco', p.bphrase) + F.sel('p.blang', 'Alfabeto del marco', langs(p.blang))
         : '') +
@@ -450,9 +599,9 @@ function panel(t?: Vista): void {
     $('tab-' + k).setAttribute('aria-selected', String(k === tab));
   const keep = document.activeElement?.id,
     y = $('panel').scrollTop,
-    same = $('panel').dataset['v'] === tab + sel;
+    same = $('panel').dataset['v'] === tab + sels;
   $('panel').innerHTML = VIEWS[tab]();
-  $('panel').dataset['v'] = tab + sel;
+  $('panel').dataset['v'] = tab + sels;
   $('panel').scrollTop = same ? y : 0;
   if (same && keep)
     $('panel')
@@ -483,7 +632,8 @@ async function list() {
 function open(g: Grimorio) {
   G = upgrade(g);
   cur = 0;
-  sel = null;
+  sels = [];
+  varios = false;
   undo = [];
   redo = [];
   last = snap();
@@ -493,16 +643,19 @@ function open(g: Grimorio) {
   hist();
   save();
 }
-function select(id: string | null) {
-  const ch = sel !== id;
-  sel = id;
+const select = (id: string | null) => pickAll(id ? [id] : []);
+function pickAll(ids: string[]) {
+  const ch = String(sels) !== String(ids);
+  sels = ids;
   marks();
-  if (id && (ch || tab !== 'edit')) panel('edit');
+  if (ids.length && (ch || tab !== 'edit')) panel('edit');
   else if (ch && tab === 'edit') panel();
 }
+const toggle = (id: string) => pickAll(sels.includes(id) ? sels.filter((x) => x !== id) : [...sels, id]);
 function add(e: Elemento, focus = false) {
   P().els.push(e);
-  sel = null;
+  sels = [];
+  varios = false;
   draw();
   select(e.id);
   commit();
@@ -510,7 +663,8 @@ function add(e: Elemento, focus = false) {
 }
 function go(i: number) {
   cur = Math.max(0, Math.min(G.pages.length - 1, i));
-  sel = null;
+  sels = [];
+  varios = false;
   draw();
   strip(true);
   panel();
@@ -532,6 +686,10 @@ $('panel').addEventListener('input', (ev) => {
   }
   const full = f.dataset['k'];
   if (!full) return;
+  if (full === 'ref') {
+    ref = f.value as Referencia;
+    return;
+  }
   const pg = full.startsWith('p.'),
     k = pg ? full.slice(2) : full,
     e = pg ? undefined : E();
@@ -545,11 +703,30 @@ $('panel').addEventListener('input', (ev) => {
   if (e) touch(e);
   else draw();
 });
+// «toggle» no sube por el árbol: se escucha en captura. Solo queda abierta una paleta.
+$('panel').addEventListener(
+  'toggle',
+  (ev) => {
+    const d = ev.target as HTMLDetailsElement,
+      k = d.dataset['pal'];
+    if (!k) return;
+    if (d.open) {
+      openPalette = k;
+      for (const o of $('panel').querySelectorAll<HTMLDetailsElement>('.pal[open]')) if (o !== d) o.open = false;
+    } else if (openPalette === k) openPalette = '';
+  },
+  true,
+);
 $('panel').addEventListener('change', (ev) => {
-  const k = (ev.target as HTMLElement).dataset['k'];
+  const f = ev.target as HTMLInputElement,
+    k = f.dataset['k'];
   if (!k) return;
   commit();
-  if (['style', 'auto', 'vert', 'sym', 'cap', 'p.border', 'p.paper'].includes(k)) panel();
+  if (
+    f.type === 'color' ||
+    ['style', 'auto', 'vert', 'sym', 'cap', 'ul', 'tr', 'ref', 'p.border', 'p.paper'].includes(k)
+  )
+    panel();
 });
 $('panel').addEventListener('click', (ev) => {
   const b = (ev.target as Element).closest('button');
@@ -573,14 +750,17 @@ $('panel').addEventListener('click', (ev) => {
     return add(S(cx(80), cy, 80, d['sym']));
   }
   if (d['col']) {
-    const e = E();
-    if (!e) return;
-    Object.assign(e, { [d['col']]: d['v'] });
-    touch(e);
+    const pg = d['col'].startsWith('p.'),
+      e = pg ? undefined : E();
+    if (!pg && !e) return;
+    Object.assign(e ?? P(), { [pg ? d['col'].slice(2) : d['col']]: d['v'] });
+    if (e) touch(e);
+    else draw();
     commit();
     return panel();
   }
-  if (d['pick']) return select(d['pick']);
+  if (d['ali']) return align(d['ali']);
+  if (d['pick']) return varios ? toggle(d['pick']) : select(d['pick']);
   if (d['page']) {
     G.pages.splice(cur + 1, 0, newPage(d['page']));
     go(cur + 1);
@@ -621,26 +801,30 @@ async function kill(id: string) {
 const blankBook = () => book('Mi grimorio', [newPage('portada')]);
 function act(a: string): void {
   const e = E(),
+    es = SEL(),
     L = P().els,
-    i = e ? L.indexOf(e) : -1,
+    rest = L.filter((x) => !es.includes(x)),
     p = P();
-  if (a === 'del' && e) {
-    L.splice(i, 1);
-    sel = null;
+  if (a === 'varios') {
+    varios = !varios;
+    return panel();
+  }
+  if (a === 'todo') return pickAll(L.map((x) => x.id));
+  if (a === 'del' && es.length) {
+    p.els = rest;
+    sels = [];
     draw();
     panel();
-  } else if (a === 'dup' && e) {
-    const n = { ...clone(e), id: uid(), x: e.x + 16, y: e.y + 16 };
-    L.push(n);
+  } else if (a === 'dup' && es.length) {
+    const n = es.map((x) => ({ ...clone(x), id: uid(), x: x.x + 16, y: x.y + 16 }));
+    L.push(...n);
     draw();
-    select(n.id);
-  } else if (a === 'up' && e) {
-    L.splice(i, 1);
-    L.push(e);
+    pickAll(n.map((x) => x.id));
+  } else if (a === 'up' && es.length) {
+    p.els = [...rest, ...es];
     draw();
-  } else if (a === 'down' && e) {
-    L.splice(i, 1);
-    L.unshift(e);
+  } else if (a === 'down' && es.length) {
+    p.els = [...es, ...rest];
     draw();
   } else if (a === 'seed' && e?.t === 'circle') {
     e.seed++;
@@ -730,7 +914,8 @@ async function image(f: File) {
 
 /* ---------- Ratón, dedo y teclado ---------- */
 function wire() {
-  let g: Arrastre | null = null;
+  let g: Gesto | null = null,
+    finger = -1;
   const pt = (ev: PointerEvent): Punto => {
     const r = svg.getBoundingClientRect();
     return [((ev.clientX - r.left) * W) / r.width, ((ev.clientY - r.top) * H) / r.height];
@@ -740,34 +925,102 @@ function wire() {
     const at = ev.target as Element,
       h = at.closest<SVGGElement>('.h'),
       t = at.closest<SVGGElement>('.el');
-    if (!h && !t) return select(null);
+    const add = varios || ev.shiftKey || ev.ctrlKey || ev.metaKey,
+      grab = () => {
+        finger = ev.pointerId;
+        svg.setPointerCapture(finger);
+      };
+    if (!h && !t) {
+      if (!add) select(null);
+      // Con el dedo, arrastrar un hueco desplaza la página.
+      if (ev.pointerType === 'touch') return;
+      ev.preventDefault();
+      g = { k: 'recuadro', p: pt(ev), antes: [...sels], cajas: P().els.map((e) => [e.id, bounds(e)]) };
+      return grab();
+    }
     ev.preventDefault();
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-    if (t && !h) select(t.dataset['id']!);
-    const e = E();
-    if (!e) return;
-    const o = el(e, (c) => c, read);
-    g = { k: h ? h.dataset['h']! : 'move', p: pt(ev), e: { ...e }, h: o.h, id: ev.pointerId };
-    svg.setPointerCapture(ev.pointerId);
+    if (h) {
+      const e = E();
+      if (!e) return;
+      g = { k: h.dataset['h']!, p: pt(ev), e: { ...e }, h: el(e, (c) => c, read).h };
+      return grab();
+    }
+    const id = t!.dataset['id']!;
+    if (add) {
+      toggle(id);
+      if (!sels.includes(id)) return;
+    } else if (!sels.includes(id)) select(id);
+    const es = SEL(),
+      fijos = [
+        HOJA,
+        ...P()
+          .els.filter((e) => !es.includes(e))
+          .map(bounds),
+      ];
+    g = {
+      k: 'mover',
+      p: pt(ev),
+      es: es.map((e) => ({
+        e,
+        x: e.x,
+        y: e.y,
+        h: el(e, (c) => c, read).h,
+        g: $('g-els').querySelector(`[data-id="${e.id}"]`),
+      })),
+      caja: union(es.map(bounds)),
+      lineas: [
+        fijos.flatMap((b) => [b[0], (b[0] + b[2]) / 2, b[2]]),
+        fijos.flatMap((b) => [b[1], (b[1] + b[3]) / 2, b[3]]),
+      ],
+      tocado: add ? '' : id,
+      moved: false,
+    };
+    grab();
   });
+  const isMove = (x: Gesto): x is Mover => x.k === 'mover',
+    isBox = (x: Gesto): x is Recuadro => x.k === 'recuadro';
+  const move = (g: Mover, dx: number, dy: number, free: boolean) => {
+    const u = px();
+    // Un clic con algo de temblor no debe mover nada.
+    if (!g.moved && Math.hypot(dx, dy) < 3 * u) return;
+    g.moved = true;
+    const b: Marco4 = [g.caja[0] + dx, g.caja[1] + dy, g.caja[2] + dx, g.caja[3] + dy],
+      sx = free ? null : iman(b, 0, g.lineas[0], 5 * u),
+      sy = free ? null : iman(b, 1, g.lineas[1], 5 * u);
+    for (const i of g.es) {
+      i.e.x = i.x + dx + (sx?.d ?? 0);
+      i.e.y = i.y + dy + (sy?.d ?? 0);
+      i.g?.setAttribute('transform', `matrix(${matrix(i.e, i.h).join(' ')})`);
+    }
+    marks();
+    $('g-guias').innerHTML =
+      `<path d="${sx ? `M${sx.en} 0V${H}` : ''}${sy ? `M0 ${sy.en}H${W}` : ''}" stroke="#e0218a" stroke-width="${1.5 * u}"/>`;
+  };
   svg.addEventListener('pointermove', (ev) => {
-    if (!g || ev.pointerId !== g.id) return;
-    const e = E(),
-      p = pt(ev),
+    if (!g || ev.pointerId !== finger) return;
+    const p = pt(ev),
       dx = p[0] - g.p[0],
-      dy = p[1] - g.p[1],
+      dy = p[1] - g.p[1];
+    if (isMove(g)) return move(g, dx, dy, ev.altKey);
+    if (isBox(g)) {
+      const b = union([
+          [...g.p, ...g.p],
+          [...p, ...p],
+        ]),
+        { antes, cajas } = g,
+        dentro = cajas
+          .filter(([, c]) => c[0] >= b[0] && c[1] >= b[1] && c[2] <= b[2] && c[3] <= b[3])
+          .map(([id]) => id);
+      sels = [...antes, ...dentro.filter((id) => !antes.includes(id))];
+      marks();
+      $('g-guias').innerHTML =
+        `<rect x="${b[0]}" y="${b[1]}" width="${b[2] - b[0]}" height="${b[3] - b[1]}" fill="${AZUL}22" stroke="${AZUL}" stroke-width="${px()}"/>`;
+      return;
+    }
+    const e = E(),
       o = g.e;
     if (!e) return;
-    if (g.k === 'move') {
-      e.x = o.x + dx;
-      e.y = o.y + dy;
-      const mid = e.x + e.w / 2;
-      if (Math.abs(mid - W / 2) < 4) e.x = W / 2 - e.w / 2;
-      $('g-els')
-        .querySelector(`[data-id="${e.id}"]`)
-        ?.setAttribute('transform', `matrix(${matrix(e, g.h).join(' ')})`);
-      return marks();
-    }
     const cx = o.x + o.w / 2,
       cy = o.y + g.h / 2;
     if (g.k === 'rot') {
@@ -798,11 +1051,18 @@ function wire() {
   });
   const end = () => {
     if (!g) return;
-    const moved = g.k !== 'move';
+    const was = g;
     g = null;
+    $('g-guias').innerHTML = '';
+    if (isBox(was)) {
+      if (String(sels) !== String(was.antes)) panel('edit');
+      return;
+    }
+    // Un clic sin arrastrar sobre uno del grupo se queda solo con ese.
+    if (isMove(was) && !was.moved && was.tocado) return select(was.tocado);
     const b = snap() !== last;
     commit();
-    if (b && moved) panel();
+    if (b && !isMove(was)) panel();
   };
   svg.addEventListener('pointerup', end);
   svg.addEventListener('pointercancel', end);
@@ -861,8 +1121,12 @@ addEventListener('keydown', (ev) => {
     ev.preventDefault();
     return travel(redo, undo);
   }
-  const e = E();
-  if (!e) return;
+  if (c && k === 'a') {
+    ev.preventDefault();
+    return act('todo');
+  }
+  const es = SEL();
+  if (!es.length) return;
   if (k === 'delete' || k === 'backspace') {
     ev.preventDefault();
     act('del');
@@ -873,9 +1137,11 @@ addEventListener('keydown', (ev) => {
   else if (k.startsWith('arrow') && !document.activeElement?.closest?.('aside,header,nav')) {
     ev.preventDefault();
     const s = ev.shiftKey ? 10 : 1;
-    e.x += k === 'arrowleft' ? -s : k === 'arrowright' ? s : 0;
-    e.y += k === 'arrowup' ? -s : k === 'arrowdown' ? s : 0;
-    touch(e);
+    for (const e of es) {
+      e.x += k === 'arrowleft' ? -s : k === 'arrowright' ? s : 0;
+      e.y += k === 'arrowup' ? -s : k === 'arrowdown' ? s : 0;
+      touch(e);
+    }
     commit();
   }
 });
@@ -944,9 +1210,7 @@ async function build(pages: Pagina[], scale: number, bg: boolean) {
   for (const p of pages) {
     const b = bg && p.paper !== 'blanco' ? await getPaper(p.paper) : null,
       ink = inkFor(bg ? p.paper : 'blanco'),
-      items: PaginaPDF['items'] = [
-        { m: [1, 0, 0, 1, 0, 0], layers: border(p.border, ink, p.blang, p.bphrase), img: null },
-      ];
+      items: PaginaPDF['items'] = [{ m: [1, 0, 0, 1, 0, 0], layers: border(p, ink, p.blang), img: null }];
     for (const e of p.els) {
       const o = el(e, ink, false);
       for (const l of o.layers) if (l.img) symbols.set(claveImagen(l.img), await getPixels(l.img));

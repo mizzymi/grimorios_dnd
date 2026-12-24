@@ -1,6 +1,6 @@
 // Fondos de página generados en el navegador (sin imágenes externas).
 import { hash, rng } from './art';
-import { ORIGINAL } from './elementos';
+import { ORIGINAL, PALETA } from './elementos';
 import type { Azar, Tinta } from './tipos';
 
 type RGB = [number, number, number];
@@ -40,9 +40,14 @@ function readable(hex: string, paper: string): string {
   }
   return '#' + out.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
 }
+const DE_ELEMENTOS = new Set(Object.values(PALETA).flat());
+/** Los colores de los elementos se ajustan al papel; uno elegido a mano se respeta tal cual. */
 export const inkFor = (paper: string): Tinta => {
   const t = paper === 'noche' ? TINTAS.oscuro : TINTAS.claro;
-  return (c) => (c === ORIGINAL ? c : (t[c] ?? (/^#[0-9a-f]{6}$/i.test(c) ? readable(c, paper) : t['tinta']!)));
+  return (c) =>
+    c === ORIGINAL
+      ? c
+      : (t[c] ?? (/^#[0-9a-f]{6}$/i.test(c) ? (DE_ELEMENTOS.has(c) ? readable(c, paper) : c) : t['tinta']!));
 };
 const cache: Record<string, Promise<Fondo>> = {},
   W = 1000,

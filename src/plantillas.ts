@@ -41,6 +41,8 @@ export const T = (
   rot: 0,
   cap: 0,
   capColor: 'sangre',
+  ulColor: 'sangre',
+  trColor: 'igual',
   ul: 0,
   tr: 0,
   vert: 0,
@@ -85,6 +87,8 @@ export const page = (els: Elemento[] = [], o: Partial<Pagina> = {}): Pagina => (
   id: uid(),
   paper: 'pergamino',
   border: 'nada',
+  bcolor: 'marco',
+  bcolor2: 'marco',
   bphrase: 'aqui duermen los dragones',
   blang: 'pluma',
   els,
@@ -98,6 +102,7 @@ export const keyEl = (x: number, y: number, w: number, lang: string): ElClave =>
   w,
   lang,
   color: 'tinta',
+  color2: 'sangre',
   rot: 0,
 });
 export const PAGES: Record<string, [nombre: string, crea: () => Pagina]> = {

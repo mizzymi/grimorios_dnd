@@ -72,6 +72,9 @@ export interface ElTexto extends Base {
   cap: number;
   /** Color de las iniciales grandes. */
   capColor: string;
+  ulColor: string;
+  /** Color de la traducción; «igual» sigue al de la letra. */
+  trColor: string;
   ul: Marca;
   wob: Marca;
   tr: Marca;
@@ -102,6 +105,8 @@ export interface ElCirculo extends Base {
 export interface ElClave extends Base {
   t: 'key';
   lang: string;
+  /** Color de la equivalencia en letras normales. */
+  color2: string;
 }
 export interface ElImagen extends Base {
   t: 'img';
@@ -115,6 +120,9 @@ export interface Pagina {
   id: string;
   paper: string;
   border: string;
+  /** Colores del marco y de sus remates; «marco» es el propio de cada marco. */
+  bcolor: string;
+  bcolor2: string;
   bphrase: string;
   blang: string;
   els: Elemento[];
@@ -128,3 +136,5 @@ export interface Grimorio {
   imgs: Record<string, string>;
   at: number;
 }
+/** Rectángulo sobre la página: izquierda, arriba, derecha y abajo. */
+export type Marco4 = [number, number, number, number];

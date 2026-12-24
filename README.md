@@ -14,20 +14,21 @@ npm run build    # comprueba los tipos y genera dist/
 
 ## Cómo está organizado
 
-| Archivo | Qué hace |
-| --- | --- |
-| `src/main.ts` | Editor: panel, arrastre, historial y descargas |
-| `src/plantillas.ts` | Elementos nuevos y páginas ya montadas |
-| `src/render.ts` | Convierte textos, círculos y marcos en trazados |
-| `src/circulos.ts` | Círculos generados: clásico, caligráfico, sangriento y quebrado |
-| `src/destino.ts` | Lo que el texto de un círculo decide: semilla, símbolos y estilo |
-| `src/art.ts` | Geometría y figuras |
-| `src/elementos.ts` | Los símbolos (los 13 elementos) y su versión a una tinta |
-| `src/simbolos/` | Una imagen `.webp` por símbolo |
-| `src/papel.ts` | Fondos de papel y tintas |
-| `src/pdf.ts` | Escritor de PDF vectorial |
-| `src/almacen.ts` | Guardado en el navegador y copias |
-| `src/alfabetos/` | Un `.json` por alfabeto |
+| Archivo             | Qué hace                                                         |
+| ------------------- | ---------------------------------------------------------------- |
+| `src/alinear.ts`    | Alinear, repartir y el imán de las guías                         |
+| `src/main.ts`       | Editor: panel, arrastre, historial y descargas                   |
+| `src/plantillas.ts` | Elementos nuevos y páginas ya montadas                           |
+| `src/render.ts`     | Convierte textos, círculos y marcos en trazados                  |
+| `src/circulos.ts`   | Círculos generados: clásico, caligráfico, sangriento y quebrado  |
+| `src/destino.ts`    | Lo que el texto de un círculo decide: semilla, símbolos y estilo |
+| `src/art.ts`        | Geometría y figuras                                              |
+| `src/elementos.ts`  | Los símbolos (los 13 elementos) y su versión a una tinta         |
+| `src/simbolos/`     | Una imagen `.webp` por símbolo                                   |
+| `src/papel.ts`      | Fondos de papel y tintas                                         |
+| `src/pdf.ts`        | Escritor de PDF vectorial                                        |
+| `src/almacen.ts`    | Guardado en el navegador y copias                                |
+| `src/alfabetos/`    | Un `.json` por alfabeto                                          |
 
 ## Añadir un idioma
 

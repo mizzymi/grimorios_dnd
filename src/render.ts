@@ -4,7 +4,7 @@ import { A_PINCEL, generado } from './circulos';
 import { destino } from './destino';
 import { DEL_SIMBOLO, ORIGINAL, PALETA } from './elementos';
 import { FALL, adv, alfabeto, around, glyph, moveLayer, mul, space, stamp, symH, symLayers } from './letras';
-import type { Caja, Capa, Dibujo, ElCirculo, ElClave, ElTexto, Elemento, Matriz, Punto, Tinta } from './tipos';
+import type { Caja, Capa, Dibujo, ElCirculo, ElClave, ElTexto, Elemento, Matriz, Pagina, Punto, Tinta } from './tipos';
 
 /** Tamaño de página en puntos (A4). */
 export const W = 595;
@@ -108,10 +108,20 @@ function text(e: ElTexto, ink: Tinta, read: boolean): Dibujo {
   }
   const layers: Capa[] = [{ d, fill: ink(e.color) }];
   if (cap) layers.push({ d: cap, fill: ink(e.capColor) });
-  if (ul) layers.push({ d: ul, stroke: ink('sangre'), lw: Math.max(0.8, e.size * 0.05) });
+  if (ul) layers.push({ d: ul, stroke: ink(e.ulColor), lw: Math.max(0.8, e.size * 0.05) });
   if (e.tr && !read && alfabeto(e.lang).magic) {
     const t = text(
-      { ...e, id: e.id + 't', lang: 'mano', size: Math.max(9, e.size * 0.55), lh: 1.15, cap: 0, ul: 0, tr: 0 },
+      {
+        ...e,
+        id: e.id + 't',
+        color: e.trColor === 'igual' ? e.color : e.trColor,
+        lang: 'mano',
+        size: Math.max(9, e.size * 0.55),
+        lh: 1.15,
+        cap: 0,
+        ul: 0,
+        tr: 0,
+      },
       ink,
       false,
     );
@@ -250,7 +260,7 @@ function key(e: ElClave, ink: Tinta): Dibujo {
   return {
     layers: [
       { d, fill: ink(e.color) },
-      { d: t, fill: ink('sangre') },
+      { d: t, fill: ink(e.color2) },
     ],
     w: e.w,
     h: Math.ceil(cs.length / n) * ch,
@@ -273,8 +283,19 @@ export const matrix = (e: Caja, h: number): Matriz => {
   return [c, s, -s, c, e.x + x - c * x + s * y, e.y + y - s * x - c * y];
 };
 
-export function border(kind: string, ink: Tinta, lang: string, phrase: string): Capa[] {
-  const c = ink('tinta'),
+/** Colores propios de cada marco: [marco, remates]. */
+export const MARCO: Record<string, [string, string]> = {
+  filete: ['tinta', 'tinta'],
+  trenza: ['tinta', 'tinta'],
+  runas: ['tinta', 'sangre'],
+  esquinas: ['sepia', 'sepia'],
+};
+export function border(p: Pagina, ink: Tinta, lang: string): Capa[] {
+  const kind = p.border,
+    own = MARCO[kind];
+  if (!own) return [];
+  const c = ink(p.bcolor === 'marco' ? own[0] : p.bcolor),
+    c2 = ink(p.bcolor2 === 'marco' ? own[1] : p.bcolor2),
     rect = (m: number) =>
       poly([
         [m, m],
@@ -293,7 +314,7 @@ export function border(kind: string, ink: Tinta, lang: string, phrase: string): 
     return [
       { d: rect(22), stroke: c, lw: 1.6 },
       { d: rect(29), stroke: c, lw: 0.6 },
-      { d: q.map((p) => poly(ring(4, 10, p[0], p[1]))).join(''), fill: c },
+      { d: q.map((p) => poly(ring(4, 10, p[0], p[1]))).join(''), fill: c2 },
     ];
   }
   if (kind === 'esquinas') {
@@ -315,8 +336,8 @@ export function border(kind: string, ink: Tinta, lang: string, phrase: string): 
         [-1, 0, 0, -1, W, H],
       ];
     return [
-      { d: o.map((m) => tf(one, m)).join(''), stroke: ink('sepia'), lw: 1.5 },
-      { d: o.map((m) => tf(f, m)).join(''), fill: ink('sepia') },
+      { d: o.map((m) => tf(one, m)).join(''), stroke: c, lw: 1.5 },
+      { d: o.map((m) => tf(f, m)).join(''), fill: c2 },
     ];
   }
   if (kind === 'trenza') {
@@ -331,15 +352,15 @@ export function border(kind: string, ink: Tinta, lang: string, phrase: string): 
       corner = star(8, 2, 19, x, y) + star(8, 3, 19, x, y) + poly(ring(4, 27, x, y, Math.PI / 4));
     return [
       { d: v + h, stroke: c, lw: 3.4 },
-      { d: knot, stroke: c, lw: 3 },
-      { d: corner, stroke: c, lw: 1.6 },
+      { d: knot, stroke: c2, lw: 3 },
+      { d: corner, stroke: c2, lw: 1.6 },
     ];
   }
   if (kind === 'runas') {
     const s = 13,
       k = s / 1000,
       m = 29,
-      str = [...((phrase || 'grimorio').toLowerCase().replace(/\s+/g, ' ') + ' ')];
+      str = [...((p.bphrase || 'grimorio').toLowerCase().replace(/\s+/g, ' ') + ' ')];
     let d = '',
       i = 0;
     for (const [x, y, a, len] of [
@@ -360,9 +381,9 @@ export function border(kind: string, ink: Tinta, lang: string, phrase: string): 
       }
       const ex = (len - t) / Math.max(1, row.length - 1),
         b = place(x, y, 1, (a * Math.PI) / 2);
-      row.forEach(([ch, p], j) => {
+      row.forEach(([ch, at], j) => {
         const g = ch !== ' ' && glyph(lang, ch);
-        if (g) d += tf(g.d, mul(b, [k, 0, 0, k, p + ex * j, 0.28 * s]));
+        if (g) d += tf(g.d, mul(b, [k, 0, 0, k, at + ex * j, 0.28 * s]));
       });
     }
     return [
@@ -378,7 +399,7 @@ export function border(kind: string, ink: Tinta, lang: string, phrase: string): 
         ]
           .map((p) => poly(ring(4, 7, p[0], p[1])))
           .join(''),
-        fill: ink('sangre'),
+        fill: c2,
       },
     ];
   }

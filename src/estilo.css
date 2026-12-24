@@ -284,14 +284,47 @@ input[type='range'] {
   height: 104px;
   overflow: visible;
 }
+.pal {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  margin-bottom: 8px;
+}
+.pal summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 0 12px;
+  cursor: pointer;
+  font-size: 16px;
+  list-style: none;
+}
+.pal summary::-webkit-details-marker {
+  display: none;
+}
+.pal summary i {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid var(--line);
+  background: var(--c);
+}
+.pal[open] summary {
+  border-bottom: 1px solid var(--line);
+}
+.pal + label,
+.pal + .two {
+  margin-top: 14px;
+}
 .cols {
   display: flex;
   gap: 7px;
   flex-wrap: wrap;
-  margin-bottom: 12px;
+  padding: 12px 10px 6px;
 }
 .cols button {
-  width: 44px;
+  width: 34px;
+  min-height: 34px;
   padding: 0;
   border-radius: 50%;
   border: 2px solid var(--line);
@@ -301,9 +334,24 @@ input[type='range'] {
   outline: 3px solid var(--acc);
   outline-offset: 1px;
 }
-.cols.many button {
-  width: 34px;
-  min-height: 34px;
+#panel .own {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+  padding: 4px 12px 10px;
+  font-size: 16px;
+}
+.own input {
+  width: 64px;
+  min-height: 40px;
+  padding: 3px;
+  margin: 0;
+  cursor: pointer;
+}
+.own input[data-on] {
+  outline: 3px solid var(--acc);
+  outline-offset: 1px;
 }
 .lay {
   display: grid;
@@ -494,4 +542,27 @@ dialog::backdrop {
   #toast {
     transition: none;
   }
+}
+
+.ali {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 5px;
+  margin-bottom: 14px;
+}
+.ali button {
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+.ali svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.dis {
+  margin-bottom: 14px;
 }

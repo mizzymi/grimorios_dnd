@@ -44,9 +44,16 @@ export const store = {
 /** Pone al día un grimorio guardado: quita los símbolos retirados y completa los círculos. */
 export function upgrade(g: Grimorio): Grimorio {
   for (const p of g.pages) {
+    p.bcolor ??= 'marco';
+    p.bcolor2 ??= 'marco';
     p.els = p.els.filter((e) => e.t !== 'sym' || Object.hasOwn(SYM, e.sym));
     for (const e of p.els) {
-      if (e.t === 'text') e.capColor ??= 'sangre';
+      if (e.t === 'text') {
+        e.capColor ??= 'sangre';
+        e.ulColor ??= 'sangre';
+        e.trColor ??= 'igual';
+      }
+      if (e.t === 'key') e.color2 ??= 'sangre';
       if (e.t !== 'circle') continue;
       if (g.v < 2) Object.assign(e, { color: DEL_SIMBOLO, color2: DEL_SIMBOLO });
       if (e.auto === undefined) Object.assign(e, { auto: 1, seed: 0 });
@@ -66,7 +73,10 @@ export function clean(raw: unknown): Grimorio {
     s = (v: unknown, m = 4000) => String(v ?? '').slice(0, m),
     of = (o: object, v: unknown, d: string) => (typeof v === 'string' && Object.hasOwn(o, v) ? v : d);
   const col = (v: unknown, d = 'tinta') =>
-      typeof v === 'string' && /^(tinta|sangre|lapis|oro|verde|sepia|original|simbolo|#[0-9a-f]{6})$/i.test(v) ? v : d,
+      typeof v === 'string' &&
+      /^(tinta|sangre|lapis|oro|verde|sepia|original|simbolo|igual|marco|#[0-9a-f]{6})$/i.test(v)
+        ? v
+        : d,
     imgs: Record<string, string> = {};
   if (!g || !Array.isArray(g['pages']) || !g['pages'].length) throw new Error('No es un grimorio');
   for (const [k, v] of Object.entries(g['imgs'] || {}))
@@ -92,6 +102,8 @@ export function clean(raw: unknown): Grimorio {
         align: of({ left: 1, center: 1, right: 1 }, e['align'], 'left'),
         cap: n(e['cap'], 0, 0, 2),
         capColor: col(e['capColor'], 'sangre'),
+        ulColor: col(e['ulColor'], 'sangre'),
+        trColor: col(e['trColor'], 'igual'),
         ul: +!!e['ul'],
         wob: +!!e['wob'],
         tr: +!!e['tr'],
@@ -116,7 +128,8 @@ export function clean(raw: unknown): Grimorio {
         lw: n(e['lw'], 1.2, 0.2, 6),
         seed: n(e['seed'], 0, 0, 1e6),
       };
-    if (e['t'] === 'key') return { ...b, t: 'key', lang: of(ALFABETOS, e['lang'], 'pluma') };
+    if (e['t'] === 'key')
+      return { ...b, t: 'key', lang: of(ALFABETOS, e['lang'], 'pluma'), color2: col(e['color2'], 'sangre') };
     if (e['t'] === 'img' && typeof e['src'] === 'string' && imgs[e['src']])
       return { ...b, t: 'img', h: n(e['h'], 100, 5, 1500), src: e['src'], mul: +!!e['mul'] };
     return undefined;
@@ -133,6 +146,8 @@ export function clean(raw: unknown): Grimorio {
           {
             paper: of(TIPOS, p['paper'], 'pergamino'),
             border: of(BORDERS, p['border'], 'nada'),
+            bcolor: col(p['bcolor'], 'marco'),
+            bcolor2: col(p['bcolor2'], 'marco'),
             bphrase: s(p['bphrase'], 200),
             blang: of(ALFABETOS, p['blang'], 'pluma'),
           },
