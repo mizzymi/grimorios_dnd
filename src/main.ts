@@ -133,6 +133,7 @@ const group = (e: Elemento, p: Pagina, id: boolean) => {
 };
 let svg: SVGSVGElement;
 function draw(): void {
+  seal();
   if (!svg) {
     $('stage').innerHTML =
       `<svg id="page" viewBox="0 0 ${W} ${H}" role="group" aria-label="Página del grimorio"><g id="g-back"></g><g id="g-els" style="isolation:auto"></g><g id="g-sel"></g><g id="g-guias" pointer-events="none"></g></svg>`;
@@ -360,6 +361,41 @@ const circIcon = (k: string) => {
   return `<svg viewBox="${{ caligrafico: '-10 0 220 260', quebrado: '-14 -14 228 228' }[k] ?? '0 0 200 200'}" aria-hidden="true">${paths(o.layers)}</svg>`;
 };
 const icons: Record<string, string> = {};
+/** Cada botón de escritura enseña un trozo de lo que añade. */
+const MUESTRAS: Record<string, () => Elemento> = {
+  pluma: () => T(0, 0, 900, 40, 'pluma', 'conjuro', { cap: 1 }),
+  tallado: () => T(0, 0, 900, 40, 'tallado', 'conjuro', { cap: 1 }),
+  col: () => T(0, 0, 250, 40, 'tallado', 'ala\nsol\nrey\nmar\nluz', { vert: 1, cap: 1 }),
+  titulo: () => T(0, 0, 900, 40, 'gotica', 'Grimorio', { wob: 0, cap: 1 }),
+  nota: () => T(0, 0, 900, 40, 'mano', '¡Ojo al dragón!', { color: 'lapis' }),
+  key: () => T(0, 0, 900, 40, 'pluma', 'abcd', { tr: 1 }),
+};
+const muestra = (k: string) =>
+  `<svg data-fit aria-hidden="true">${paths(el({ ...MUESTRAS[k]!(), id: 'muestra' }, inkFor('pergamino')).layers)}</svg>`;
+/** Ajusta cada muestra a lo que ocupa su dibujo. */
+const fit = () => {
+  for (const s of $('panel').querySelectorAll<SVGSVGElement>('[data-fit]')) {
+    const b = s.getBBox();
+    s.setAttribute('viewBox', `${b.x - 2} ${b.y - 2} ${b.width + 4} ${b.height + 4}`);
+  }
+};
+let sello = '';
+/** El círculo dorado de la mesa sale del título del grimorio, como cualquier otro círculo. */
+const seal = () => {
+  if (sello === G.title && $('sello').innerHTML) return;
+  sello = G.title;
+  const o = el(
+    C(0, 0, 600, 'clasico', {
+      id: 'sello',
+      outer: G.title || 'grimorio',
+      inner: G.title || 'grimorio',
+      center: '',
+      lw: 0.8,
+    }),
+    () => '#e6bb68',
+  );
+  $('sello').innerHTML = `<svg viewBox="0 0 600 600">${paths(o.layers.filter((l) => !l.img))}</svg>`;
+};
 const symGrid = () => {
   const g: Record<string, string[]> = {},
     n = (s: string) =>
@@ -441,7 +477,7 @@ function align(a: string): void {
 }
 
 const VIEWS: Record<Vista, () => string> = {
-  add: () => `<h2>Escritura</h2><div class="two">${[
+  add: () => `<h2>Escritura</h2><div class="esc">${[
     ['pluma', 'Dracónico a pluma'],
     ['tallado', 'Dracónico tallado'],
     ['col', 'Columna vertical'],
@@ -449,7 +485,7 @@ const VIEWS: Record<Vista, () => string> = {
     ['nota', 'Nota a mano'],
     ['key', 'Tabla del alfabeto'],
   ]
-    .map(([k, n]) => `<button data-add="${k}">${n}</button>`)
+    .map(([k, n]) => `<button data-add="${k}">${muestra(k!)}${n}</button>`)
     .join('')}</div>
       <h2>Círculos mágicos</h2><div class="circ">${Object.entries(STYLES)
         .filter(([k]) => k !== 'texto')
@@ -607,6 +643,7 @@ function panel(t?: Vista): void {
     $('panel')
       .querySelector<HTMLElement>('#' + CSS.escape(keep))
       ?.focus();
+  if (tab === 'add') fit();
   if (tab === 'books') void list();
 }
 async function list() {
@@ -1082,7 +1119,10 @@ $('redo').onclick = () => travel(redo, undo);
 $('titulo').oninput = () => {
   G.title = $i('titulo').value;
 };
-$('titulo').onchange = commit;
+$('titulo').onchange = () => {
+  seal();
+  commit();
+};
 $('leer').onclick = () => {
   read = !read;
   $('leer').setAttribute('aria-pressed', String(read));
