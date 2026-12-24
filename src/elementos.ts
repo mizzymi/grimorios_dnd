@@ -20,13 +20,13 @@ const LISTA: [archivo: string, nombre: string, ancho: number, alto: number][] = 
 ];
 const FOTOS = import.meta.glob<string>('./simbolos/*.webp', { eager: true, query: '?url', import: 'default' });
 
-/** Los ids llevan prefijo para no chocar con los símbolos antiguos del mismo nombre. */
+/** El prefijo distingue estos ids de los de la primera versión, que ya no existen. */
 export const idElemento = (archivo: string) => 'el-' + archivo;
 export const ELEMENTOS = LISTA.map(([archivo]) => idElemento(archivo));
 for (const [archivo, name, w, h] of LISTA) {
   const img = FOTOS[`./simbolos/${archivo}.webp`];
   if (!img) throw new Error('Falta la imagen del símbolo ' + archivo);
-  SYM[idElemento(archivo)] = { name, group: 'Elementos', s: '', f: '', w: 100, h: (100 * h) / w, img };
+  SYM[idElemento(archivo)] = { name, group: 'Elementos', w: 100, h: (100 * h) / w, img };
 }
 
 /** Color especial: el dibujo con sus propios colores. */
@@ -45,7 +45,7 @@ export const getPixels = (i: Pick<CapaImagen, 'sym' | 'tint'>): Promise<Pixeles>
   (pixeles[claveImagen(i)] ??= load(i.sym, i.tint));
 async function load(sym: string, tint: string): Promise<Pixeles> {
   const im = new Image();
-  im.src = SYM[sym]!.img!;
+  im.src = SYM[sym]!.img;
   await im.decode();
   const w = im.naturalWidth,
     h = im.naturalHeight,
@@ -75,7 +75,7 @@ const urls: Record<string, string> = {},
   waiting = new Set<string>();
 /** Dirección para la pantalla. Las versiones a tinta se preparan aparte: `ready` avisa cuando están. */
 export function imageUrl(i: CapaImagen, ready: () => void): string {
-  if (i.tint === ORIGINAL) return SYM[i.sym]!.img!;
+  if (i.tint === ORIGINAL) return SYM[i.sym]!.img;
   const k = claveImagen(i);
   if (!urls[k] && !waiting.has(k)) {
     waiting.add(k);

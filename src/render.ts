@@ -1,5 +1,5 @@
 // Convierte los elementos de una página en capas de trazado. Lo usan la pantalla y el PDF.
-import { FIG, SYM, braid, cir, hash, place, poly, r2, ring, rng, sphere, star, tf } from './art';
+import { FIG, SYM, TAU, braid, cir, hash, place, poly, r2, ring, rng, sphere, star, tf } from './art';
 import { A_PINCEL, generado } from './circulos';
 import { destino } from './destino';
 import { ORIGINAL } from './elementos';
@@ -9,6 +9,11 @@ import type { Caja, Capa, Dibujo, ElCirculo, ElClave, ElTexto, Elemento, Matriz,
 /** Tamaño de página en puntos (A4). */
 export const W = 595;
 export const H = 842;
+
+// Nudo que remata el marco de trenza.
+const TRIQUETA =
+  [0, 1, 2].map((i) => tf('M0 6C-34 -14 -26 -36 0 -44C26 -36 34 -14 0 6Z', place(50, 54, 1, (i * TAU) / 3))).join('') +
+  cir(50, 54, 24);
 
 type Signo = [letra: string, ancho: number];
 interface Fila {
@@ -210,14 +215,14 @@ function circle(e: ElCirculo, ink: Tinta, read: boolean): Dibujo {
   if (fig) L.push({ d: fig, stroke: c2, lw: lw * 1.1 });
   if (fill) L.push({ d: fill, fill: c });
   for (const [x, y] of nodes) {
-    L.push(...stamp(e.node, x, y, nr * 1.15, e.full ? ORIGINAL : c, lw * 0.8));
+    L.push(...stamp(e.node, x, y, nr * 1.15, e.full ? ORIGINAL : c));
   }
   if (e.fig !== 'esfera' && e.center === 'letra') {
     const g = glyph(lang, [...(e.outer || 'a').trim()][0] ?? 'a');
     if (g) L.push({ d: tf(g.d, mul(place(0, 0, (r * 1.7) / 1000), [1, 0, 0, 1, -g.w / 2, 280])), fill: c2 });
   }
   if (e.fig !== 'esfera' && SYM[e.center]) {
-    L.push(...stamp(e.center, 0, 0, r * 1.15, e.full ? ORIGINAL : c2, lw * 1.2, 1.6));
+    L.push(...stamp(e.center, 0, 0, r * 1.15, e.full ? ORIGINAL : c2, 1.6));
   }
   return { layers: L.map((l) => moveLayer(l, [1, 0, 0, 1, R0, R0])), w: e.w, h: e.w };
 }
@@ -255,7 +260,7 @@ export function el(e: Elemento, ink: Tinta, read = false): Dibujo {
   if (e.t === 'circle') return circle(e, ink, read);
   if (e.t === 'key') return key(e, ink);
   if (e.t === 'img') return { layers: [], w: e.w, h: e.h };
-  return { layers: symLayers(e.sym, 0, 0, e.w, ink(e.color), e.lw || 2), w: e.w, h: symH(e.sym, e.w) };
+  return { layers: symLayers(e.sym, 0, 0, e.w, ink(e.color)), w: e.w, h: symH(e.sym, e.w) };
 }
 export const matrix = (e: Caja, h: number): Matriz => {
   const a = ((e.rot || 0) * Math.PI) / 180,
@@ -320,7 +325,7 @@ export function border(kind: string, ink: Tinta, lang: string, phrase: string): 
       bw = W - 30 - x - 22;
     const v = tf(braid(bl, 9, 15), [0, 1, -1, 0, x, top + 14]),
       h = tf(braid(bw, 9, 15), [1, 0, 0, 1, x + 22, y]);
-    const knot = tf(SYM['triquetra']!.s, [0.56, 0, 0, 0.56, x - 28, 30]),
+    const knot = tf(TRIQUETA, [0.56, 0, 0, 0.56, x - 28, 30]),
       corner = star(8, 2, 19, x, y) + star(8, 3, 19, x, y) + poly(ring(4, 27, x, y, Math.PI / 4));
     return [
       { d: v + h, stroke: c, lw: 3.4 },

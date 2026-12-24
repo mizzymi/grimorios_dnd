@@ -21,14 +21,10 @@ export interface Alfabeto {
   g: Record<string, [ancho: number, trazado: string]>;
 }
 export interface Simbolo {
-  /** Dibujo en color. Sin él, el símbolo son los trazados s (línea) y f (relleno). */
-  img?: string;
-  /** Retirado: se dibuja si un grimorio lo usa, pero no se ofrece. */
-  old?: boolean;
   name: string;
   group: string;
-  s: string;
-  f: string;
+  /** Dirección del dibujo en color. */
+  img: string;
   w: number;
   h: number;
 }

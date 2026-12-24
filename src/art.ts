@@ -53,7 +53,6 @@ export const arc = (cx: number, cy: number, r: number, a0: number, a1: number, m
   return o;
 };
 export const cir = (x: number, y: number, r: number) => arc(x, y, r, 0, TAU) + 'Z';
-export const deg = (a: number) => (a * Math.PI) / 180;
 export const poly = (pts: Punto[], close = true) =>
   'M' + pts.map((p) => r2(p[0]) + ' ' + r2(p[1])).join('L') + (close ? 'Z' : '');
 export const ring = (n: number, r: number, cx = 0, cy = 0, off = -Math.PI / 2): Punto[] =>
@@ -76,10 +75,6 @@ export const star = (n: number, k: number, r: number, cx = 0, cy = 0, off?: numb
     }
   return o;
 };
-export const rays = (n: number, a: number, b: number, cx = 50, cy = 50) =>
-  ring(n, 1)
-    .map(([x, y]) => `M${r2(cx + x * a)} ${r2(cy + y * a)}L${r2(cx + x * b)} ${r2(cy + y * b)}`)
-    .join('');
 export const hash = (s: string) => {
   let h = 2166136261;
   for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
@@ -94,7 +89,7 @@ export const rng =
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 
-// Todos los símbolos por su id. Se apuntan en elementos.ts y, los retirados, en antiguos.ts.
+// Todos los símbolos por su id. Se apuntan en elementos.ts.
 export const SYM: Record<string, Simbolo> = {};
 
 // Trenza de dos cabos con pasos por encima y por debajo, a lo largo del eje x.

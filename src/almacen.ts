@@ -40,6 +40,21 @@ export const store = {
     ),
 };
 
+/** Pone al día un grimorio guardado: quita los símbolos retirados y completa los círculos. */
+export function upgrade(g: Grimorio): Grimorio {
+  for (const p of g.pages) {
+    p.els = p.els.filter((e) => e.t !== 'sym' || Object.hasOwn(SYM, e.sym));
+    for (const e of p.els) {
+      if (e.t !== 'circle') continue;
+      if (e.auto === undefined) Object.assign(e, { auto: 1, seed: 0 });
+      if (e.full === undefined) e.full = 1;
+      if (!Object.hasOwn(SYM, e.node)) e.node = '';
+      if (e.center !== 'letra' && !Object.hasOwn(SYM, e.center)) e.center = '';
+    }
+  }
+  return g;
+}
+
 export function clean(raw: unknown): Grimorio {
   const g = raw as Suelto;
   const n = (v: unknown, d: number, a = -2000, b = 2000) =>
@@ -77,7 +92,8 @@ export function clean(raw: unknown): Grimorio {
         tr: +!!e['tr'],
         vert: +!!e['vert'],
       };
-    if (e['t'] === 'sym') return { ...b, t: 'sym', sym: of(SYM, e['sym'], 'el-fuego'), lw: n(e['lw'], 2, 0.2, 12) };
+    if (e['t'] === 'sym' && typeof e['sym'] === 'string' && Object.hasOwn(SYM, e['sym']))
+      return { ...b, t: 'sym', sym: e['sym'], lw: n(e['lw'], 2, 0.2, 12) };
     if (e['t'] === 'circle')
       return {
         ...b,

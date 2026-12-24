@@ -79,13 +79,13 @@ const letter = (lang: string, c: string, x: number, y: number, size: number, rot
   const g = glyph(lang, c);
   return g ? tf(g.d, mul(place(x, y, size / 1000, rot), [1, 0, 0, 1, -g.w / 2, 280])) : '';
 };
-const center = (e: ElCirculo, lang: string, size: number, col: string, lw: number, tall = 1.7): Capa[] => {
+const center = (e: ElCirculo, lang: string, size: number, col: string, tall = 1.7): Capa[] => {
   if (e.center === 'letra') {
     const c = [...(e.outer || 'a').trim()][0] || 'a';
     return [{ d: letter(lang, c, 0, 0, size * 2), fill: col }];
   }
   if (!SYM[e.center]) return [];
-  return stamp(e.center, 0, 0, size, e.full ? ORIGINAL : col, lw, tall);
+  return stamp(e.center, 0, 0, size, e.full ? ORIGINAL : col, tall);
 };
 
 const int = (R: Azar, a: number, b: number) => a + Math.floor(R() * (b - a + 1));
@@ -184,7 +184,7 @@ export function generado(
   if (mode === 0)
     for (const [x, y] of V) {
       line += cir(x * (rf + nr), y * (rf + nr), nr * 0.95);
-      S.push(...stamp(D.node, x * (rf + nr), y * (rf + nr), nr * 1.15, sc, lw * 0.8, 1.55));
+      S.push(...stamp(D.node, x * (rf + nr), y * (rf + nr), nr * 1.15, sc, 1.55));
     }
   else if (mode === 2) fill += V.map(([x, y]) => cir(x * rf, y * rf, R0 * 0.018)).join('');
   fig += k === 1 && n > 4 ? poly(ring(n, rf)) : star(n, k, rf);
@@ -195,7 +195,7 @@ export function generado(
   if (mode === 1) {
     const s = Math.min(R0 * 0.15, (rf - ri) * 0.7, (rf * 1.4) / n),
       q = (rf + ri) / 2 + (n > 4 ? s * 0.1 : 0);
-    for (const [x, y] of ring(n, q, 0, 0, up + Math.PI / n)) S.push(...stamp(D.node, x, y, s, sc, lw * 0.8, 1.8));
+    for (const [x, y] of ring(n, q, 0, 0, up + Math.PI / n)) S.push(...stamp(D.node, x, y, s, sc, 1.8));
   }
   r = ri * 0.97;
   line += cir(0, 0, r);
@@ -222,7 +222,7 @@ export function generado(
     }
     if (r < R0 * 0.13) r = R0 * 0.13;
   }
-  const centre = center(e, lang, r * (e.center === 'letra' ? 0.85 : 1.1), c2, lw * 1.5);
+  const centre = center(e, lang, r * (e.center === 'letra' ? 0.85 : 1.1), c2);
   return [
     { d: thin, stroke: c, lw: lw * 0.7 },
     { d: line, stroke: c, lw: lw * 1.2 },
@@ -327,7 +327,7 @@ function caligrafico(
         brush(seg([a[0], k + g], b, 8), (t) => w * (0.5 + 0.5 * Math.sin(Math.PI * t ** 3)) * (t > 0.97 ? 0.1 : 1), R);
     } else ink += brush(seg(a, b, 10, (R() - 0.5) * 0.08), (t) => w * (0.45 + 0.75 * t) * (t > 0.95 ? 0.1 : 1), R);
   }
-  return [{ d: red, fill: c2 }, { d: ink, fill: c }, ...center(e, lang, R0 * small * 0.95, c, lw * 2, 2)];
+  return [{ d: red, fill: c2 }, { d: ink, fill: c }, ...center(e, lang, R0 * small * 0.95, c, 2)];
 }
 
 function sangriento(
@@ -427,7 +427,7 @@ function sangriento(
     { d: line, stroke: c, lw: lw * 0.8 },
     { d: red, fill: c2 },
     { d: ink, fill: c },
-    ...center(e, lang, R0 * 0.3, c, lw * 3, 2.7),
+    ...center(e, lang, R0 * 0.3, c, 2.7),
   ];
 }
 
@@ -512,7 +512,7 @@ function quebrado(
     if (near < 16) continue;
     const a = rad(g);
     if (i % 2 && node) {
-      S.push(...stamp(node, ...pol(R0 * 0.48, a), R0 * 0.15, e.full ? ORIGINAL : c, lw * 1.8, 1.9));
+      S.push(...stamp(node, ...pol(R0 * 0.48, a), R0 * 0.15, e.full ? ORIGINAL : c, 1.9));
       continue;
     }
     const d = 0.13 + R() * 0.06,
@@ -528,7 +528,7 @@ function quebrado(
     s2 = int(R, 60, 100);
   A(0.24, g, g + s2, 1.3);
   A(0.29, g - 5, g + s2 - 12, 0.8);
-  return [{ d: ink, fill: c }, { d: red, fill: c2 }, ...S, ...center(e, lang, R0 * 0.2, c, lw * 2.4, 3)];
+  return [{ d: ink, fill: c }, { d: red, fill: c2 }, ...S, ...center(e, lang, R0 * 0.2, c, 3)];
 }
 
 type Trazador = typeof caligrafico;

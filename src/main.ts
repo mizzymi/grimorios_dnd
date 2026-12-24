@@ -1,6 +1,6 @@
 import './estilo.css';
 import { ALFABETOS } from './alfabetos';
-import { clean, store } from './almacen';
+import { clean, store, upgrade } from './almacen';
 import { FIG, SYM } from './art';
 import { ORIGINAL, claveImagen, getPixels, imageUrl, type Pixeles } from './elementos';
 import { alfabeto } from './letras';
@@ -228,8 +228,7 @@ const langs = (v: string) => {
 };
 const symOpts = (v: string) => {
   const g: Grupos = {};
-  for (const [k, s] of Object.entries(SYM))
-    if (!s.old || k === v) (g[s.old ? 'De versiones anteriores' : s.group] ??= {})[k] = s.name;
+  for (const [k, s] of Object.entries(SYM)) (g[s.group] ??= {})[k] = s.name;
   return Object.entries(g)
     .map(([n, o]) => `<optgroup label="${esc(n)}">${opts(o, v)}</optgroup>`)
     .join('');
@@ -260,11 +259,7 @@ const F = {
       .join('')}</div>`;
   },
 };
-const symIcon = (id: string) => {
-  const s = SYM[id]!;
-  if (s.img) return `<img src="${s.img}" alt="">`;
-  return `<svg viewBox="-4 ${(s.h - s.w) / 2 - 4} ${s.w + 8} ${s.w + 8}" aria-hidden="true"><path d="${s.s || 'M0 0'}" fill="none" stroke="currentColor" stroke-width="${s.w / 24}" stroke-linecap="round" stroke-linejoin="round"/>${s.f ? `<path d="${s.f}" fill="currentColor"/>` : ''}</svg>`;
-};
+const symIcon = (id: string) => `<img src="${SYM[id]!.img}" alt="">`;
 const circIcon = (k: string) => {
   const o = el(
     C(0, 0, 200, k, {
@@ -286,8 +281,7 @@ const symGrid = () => {
         .replace(/[\u0300-\u036f]/g, '')
         .toLowerCase(),
     f = n(q);
-  for (const [k, s] of Object.entries(SYM))
-    if (!s.old && n(s.name + ' ' + s.group).includes(f)) (g[s.group] ??= []).push(k);
+  for (const [k, s] of Object.entries(SYM)) if (n(s.name + ' ' + s.group).includes(f)) (g[s.group] ??= []).push(k);
   return (
     Object.entries(g)
       .map(
@@ -368,9 +362,8 @@ const VIEWS: Record<Vista, () => string> = {
     if (e.t === 'sym')
       h +=
         F.sel('sym', 'Símbolo', symOpts(e.sym)) +
-        F.range('w', 'Tamaño', Math.round(e.w), 12, SYM[e.sym]!.img ? 290 : 560) +
-        (SYM[e.sym]!.img ? '' : F.range('lw', 'Grosor', e.lw, 0.5, 8, 0.1)) +
-        F.col('color', 'Color', e.color, !!SYM[e.sym]!.img);
+        F.range('w', 'Tamaño', Math.round(e.w), 12, 290) +
+        F.col('color', 'Color', e.color, true);
     if (e.t === 'circle')
       h +=
         F.sel('style', 'Estilo', opts(STYLES, e.style)) +
@@ -474,11 +467,7 @@ async function list() {
   }
 }
 function open(g: Grimorio) {
-  G = g;
-  // Los círculos de versiones anteriores no tenían estas opciones.
-  for (const e of G.pages.flatMap((p) => p.els))
-    if (e.t === 'circle' && e.full === undefined)
-      Object.assign(e, { full: 1 }, e.auto === undefined && { auto: 1, seed: 0 });
+  G = upgrade(g);
   cur = 0;
   sel = null;
   undo = [];

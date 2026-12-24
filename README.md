@@ -24,7 +24,6 @@ npm run build    # comprueba los tipos y genera dist/
 | `src/art.ts` | Geometría y figuras |
 | `src/elementos.ts` | Los símbolos (los 13 elementos) y su versión a una tinta |
 | `src/simbolos/` | Una imagen `.webp` por símbolo |
-| `src/antiguos.ts` | Símbolos retirados, solo para abrir grimorios antiguos |
 | `src/papel.ts` | Fondos de papel y tintas |
 | `src/pdf.ts` | Escritor de PDF vectorial |
 | `src/almacen.ts` | Guardado en el navegador y copias |

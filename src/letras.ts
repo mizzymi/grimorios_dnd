@@ -1,8 +1,7 @@
 // Acceso a las letras y a los símbolos, ya como trazados.
-import './antiguos';
 import { ALFABETOS } from './alfabetos';
 import { SYM, TAU, place, poly, tf } from './art';
-import { ELEMENTOS, ORIGINAL } from './elementos';
+import { ELEMENTOS } from './elementos';
 import type { Alfabeto, Capa, Letra, Matriz, Simbolo } from './tipos';
 
 /** Alfabeto de imprenta: se usa cuando falta un signo y para leer en español. */
@@ -35,16 +34,10 @@ export const mul = (m: Matriz, n: Matriz): Matriz => [
   m[1] * n[4] + m[3] * n[5] + m[5],
 ];
 
-export function symLayers(id: string, x: number, y: number, w: number, ink: string, lw: number): Capa[] {
+export function symLayers(id: string, x: number, y: number, w: number, ink: string): Capa[] {
   const s = simbolo(id),
-    k = w / s.w,
-    m: Matriz = [k, 0, 0, k, x, y],
-    o: Capa[] = [];
-  if (s.img) return [{ d: '', img: { sym: SYM[id] ? id : ELEMENTOS[0]!, tint: ink, w: 100, h: s.h, m } }];
-  const c = ink === ORIGINAL ? '#1b120c' : ink;
-  if (s.s) o.push({ d: tf(s.s, m), stroke: c, lw });
-  if (s.f) o.push({ d: tf(s.f, m), fill: c });
-  return o;
+    k = w / s.w;
+  return [{ d: '', img: { sym: SYM[id] ? id : ELEMENTOS[0]!, tint: ink, w: s.w, h: s.h, m: [k, 0, 0, k, x, y] } }];
 }
 export const symH = (id: string, w: number) => {
   const s = simbolo(id);
@@ -93,10 +86,10 @@ function around2(s: string[], lang: string, r: number, size: number, n: number) 
 }
 
 /** Símbolo centrado en un punto. Los que son altos se ajustan a `tall` veces el hueco. */
-export function stamp(id: string, x: number, y: number, s: number, ink: string, lw: number, tall = 1.5): Capa[] {
+export function stamp(id: string, x: number, y: number, s: number, ink: string, tall = 1.5): Capa[] {
   const ratio = symH(id, 1),
     w = ratio > 1.5 ? (s * tall) / ratio : s;
-  return symLayers(id, x - w / 2, y - symH(id, w) / 2, w, ink, lw);
+  return symLayers(id, x - w / 2, y - symH(id, w) / 2, w, ink);
 }
 /** Mueve una capa, sea trazado o imagen. */
 export const moveLayer = (l: Capa, m: Matriz): Capa => ({
