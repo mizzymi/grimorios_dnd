@@ -1,0 +1,44 @@
+# Taller de grimorios
+
+Web para crear grimorios de fantasía: páginas de pergamino con textos en dracónico, círculos mágicos y símbolos, que se descargan en PDF. Está hecha en TypeScript, sin servidor y sin dependencias en el navegador.
+
+## Empezar
+
+```sh
+npm install
+npm run dev      # desarrollo
+npm run build    # comprueba los tipos y genera dist/
+```
+
+`dist/` es una web estática: se puede subir a cualquier alojamiento.
+
+## Cómo está organizado
+
+| Archivo | Qué hace |
+| --- | --- |
+| `src/main.ts` | Editor: panel, arrastre, historial y descargas |
+| `src/plantillas.ts` | Elementos nuevos y páginas ya montadas |
+| `src/render.ts` | Convierte textos, círculos y marcos en trazados |
+| `src/circulos.ts` | Círculos caligráfico, sangriento y quebrado |
+| `src/art.ts` | Símbolos y geometría |
+| `src/papel.ts` | Fondos de papel y tintas |
+| `src/pdf.ts` | Escritor de PDF vectorial |
+| `src/almacen.ts` | Guardado en el navegador y copias |
+| `src/alfabetos/` | Un `.json` por alfabeto |
+
+## Añadir un idioma
+
+1. Crea `src/alfabetos/<idioma>.json` con el tipo `Alfabeto` de `src/tipos.ts`. Cada letra es `[ancho, trazado]` en milésimas del tamaño, con la `y` hacia abajo, la línea base en 0 y solo órdenes `M L Q C Z` absolutas.
+2. Pon `"magic": true` y apúntalo en `src/alfabetos/index.ts`.
+
+Con eso ya aparece en todos los menús de alfabeto.
+
+Los textos se transcriben letra a letra; no se traducen a un vocabulario inventado.
+
+## Créditos y licencias
+
+- Dracónico a pluma: tipografía Iokharic de [Pixel Sagas](http://www.pixelsagas.com) (Neale Davidson). Uso personal y no comercial; un uso comercial necesita su licencia.
+- Dracónico tallado: vectorizado de la tabla de referencia del proyecto. Las cifras son de Iokharic.
+- Caveat, Pirata One e IM Fell English: SIL Open Font License.
+
+Proyecto de aficionados, sin relación con Wizards of the Coast.

@@ -1,0 +1,200 @@
+// Elementos nuevos y páginas ya montadas.
+import type { ElCirculo, ElClave, ElSimbolo, ElTexto, Elemento, Grimorio, Pagina } from './tipos';
+
+export const uid = () => Math.random().toString(36).slice(2, 9);
+
+export const STYLES: Record<string, string> = {
+  clasico: 'Clásico',
+  caligrafico: 'Caligráfico',
+  sangriento: 'Sangriento',
+  quebrado: 'Quebrado',
+};
+export const BORDERS: Record<string, string> = {
+  nada: 'Sin marco',
+  filete: 'Filete doble',
+  trenza: 'Trenza celta',
+  runas: 'Escritura alrededor',
+  esquinas: 'Esquinas ornamentales',
+};
+export const T = (
+  x: number,
+  y: number,
+  w: number,
+  size: number,
+  lang: string,
+  text: string,
+  o: Partial<ElTexto> = {},
+): ElTexto => ({
+  id: uid(),
+  t: 'text',
+  x,
+  y,
+  w,
+  size,
+  lang,
+  text,
+  color: 'tinta',
+  align: 'left',
+  lh: 1.35,
+  rot: 0,
+  cap: 0,
+  ul: 0,
+  tr: 0,
+  vert: 0,
+  wob: 1,
+  ...o,
+});
+export const S = (x: number, y: number, w: number, sym: string, o: Partial<ElSimbolo> = {}): ElSimbolo => ({
+  id: uid(),
+  t: 'sym',
+  x,
+  y,
+  w,
+  sym,
+  color: 'tinta',
+  lw: 2,
+  rot: 0,
+  ...o,
+});
+export const C = (x: number, y: number, w: number, style: string, o: Partial<ElCirculo> = {}): ElCirculo => ({
+  id: uid(),
+  t: 'circle',
+  x,
+  y,
+  w,
+  style,
+  outer: 'que arda el aire',
+  inner: 'fuego antiguo',
+  lang: 'pluma',
+  fig: 'hexagrama',
+  node: 'fuego',
+  center: 'dragon',
+  color: 'tinta',
+  color2: 'sangre',
+  lw: 1.2,
+  seed: 1,
+  rot: 0,
+  ...o,
+});
+export const page = (els: Elemento[] = [], o: Partial<Pagina> = {}): Pagina => ({
+  id: uid(),
+  paper: 'pergamino',
+  border: 'nada',
+  bphrase: 'aqui duermen los dragones',
+  blang: 'pluma',
+  els,
+  ...o,
+});
+export const keyEl = (x: number, y: number, w: number, lang: string): ElClave => ({
+  id: uid(),
+  t: 'key',
+  x,
+  y,
+  w,
+  lang,
+  color: 'tinta',
+  rot: 0,
+});
+export const PAGES: Record<string, [nombre: string, crea: () => Pagina]> = {
+  conjuro: [
+    'Conjuro',
+    () =>
+      page(
+        [
+          T(92, 40, 250, 25, 'gotica', 'El terrible', { wob: 0 }),
+          T(92, 62, 290, 47, 'gotica', 'Aliento de dragón', { cap: 1, wob: 0, lh: 1.05 }),
+          T(94, 205, 260, 18, 'mano', 'Evocación de nivel 3'),
+          T(
+            92,
+            240,
+            262,
+            18,
+            'pluma',
+            'Una llama nace en la garganta y crece hasta llenar la sala. Quien la invoca no debe respirar hasta que se apague.',
+            { lh: 1.75, cap: 1 },
+          ),
+          C(352, 48, 212, 'clasico', { outer: 'que arda el aire' }),
+          T(404, 282, 160, 17, 'mano', 'Tiempo: 1 acción', { ul: 1 }),
+          T(404, 318, 160, 17, 'mano', 'Alcance: 20 pasos', { ul: 1 }),
+          T(404, 354, 160, 17, 'mano', 'Componentes: una escama roja y azufre', { ul: 1 }),
+          S(424, 432, 116, 'dragon', { lw: 1.8 }),
+          T(400, 548, 172, 13, 'mano', 'Aprender primero el gesto. ¡Nunca bajo techo!', { color: 'lapis', rot: -4 }),
+          T(92, 540, 285, 18, 'tallado', 'Todo lo que toca se vuelve ceniza', { lh: 1.7, color: 'sangre', tr: 1 }),
+          S(96, 660, 46, 'fuego'),
+          S(152, 660, 46, 'azufre'),
+          S(208, 660, 46, 'sol'),
+          S(300, 670, 150, 'fases', { lw: 1.4 }),
+          S(478, 650, 62, 'llama'),
+          T(300, 716, 240, 15, 'mano', 'Más fuerte con luna llena'),
+        ],
+        { border: 'trenza' },
+      ),
+  ],
+  circulo: [
+    'Círculo',
+    () =>
+      page(
+        [
+          C(92, 150, 410, 'sangriento', {
+            outer: 'el gran ojo ve lo que duerme bajo la montaña',
+            inner: 'nombre verdadero',
+            center: 'letra',
+          }),
+          T(34, 70, 60, 17, 'tallado', 'Oye el eco del foso\nDi su nombre', { vert: 1, cap: 2 }),
+          T(500, 70, 60, 17, 'tallado', 'Guarda silencio\nNo mires', { vert: 1, cap: 2 }),
+          T(60, 650, 475, 25, 'tallado', 'Que nadie rompa este sello antes del alba', {
+            cap: 1,
+            align: 'center',
+            lh: 1.6,
+          }),
+        ],
+        { paper: 'marfil' },
+      ),
+  ],
+  sello: [
+    'Sello caligráfico',
+    () =>
+      page([C(97, 120, 400, 'caligrafico', { outer: 'sangre de mi sangre', inner: 'vuelve a mi', center: 'letra' })], {
+        paper: 'marfil',
+        border: 'esquinas',
+      }),
+  ],
+  portada: [
+    'Portada',
+    () =>
+      page(
+        [
+          T(80, 130, 435, 58, 'gotica', 'Mi grimorio', { align: 'center', wob: 0 }),
+          S(197, 222, 200, 'separador'),
+          C(137, 275, 320, 'clasico', {
+            fig: 'cuadrados',
+            node: 'estrella',
+            center: 'ojo',
+            outer: 'solo el que sabe leer puede abrir',
+          }),
+          T(100, 640, 395, 24, 'pluma', 'Propiedad de un mago', { align: 'center' }),
+        ],
+        { paper: 'antiguo', border: 'runas' },
+      ),
+  ],
+  clave: [
+    'Clave del alfabeto',
+    () =>
+      page([
+        T(80, 70, 435, 38, 'gotica', 'Alfabeto dracónico', { align: 'center', wob: 0 }),
+        keyEl(87, 140, 420, 'pluma'),
+      ]),
+  ],
+  blanca: ['En blanco', () => page()],
+};
+export const newPage = (k: string): Pagina => (PAGES[k] ?? PAGES['blanca']!)[1]();
+export const book = (title: string, pages: Pagina[]): Grimorio => ({
+  id: uid() + uid(),
+  v: 1,
+  title,
+  pages,
+  imgs: {},
+  at: Date.now(),
+});
+export const sample = () =>
+  book('Libro de las escamas', [newPage('conjuro'), newPage('circulo'), newPage('sello'), newPage('clave')]);

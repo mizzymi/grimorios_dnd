@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <title>Taller de grimorios</title>
+    <meta
+      name="claude:search"
+      content="Editor para crear grimorios de fantasía: páginas de pergamino con textos en alfabeto dracónico, círculos mágicos, símbolos arcanos y marcos. Se colocan los elementos arrastrándolos sobre la página y el libro se descarga en PDF. Editor de libros de hechizos, spellbook maker, página de conjuros de rol."
+    />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Grenze+Gotisch:wght@500&display=swap"
+    />
+  </head>
+  <body>
+    <header>
+      <h1>Taller de grimorios</h1>
+      <input id="titulo" aria-label="Título del grimorio" maxlength="80" />
+      <div class="acts">
+        <button id="undo" aria-label="Deshacer" title="Deshacer">
+          <svg viewBox="0 0 24 24"><path d="M9 5L4 10L9 15M4 10H14A5.5 5.5 0 0 1 14 21H9" /></svg>
+        </button>
+        <button id="redo" aria-label="Rehacer" title="Rehacer">
+          <svg viewBox="0 0 24 24"><path d="M15 5L20 10L15 15M20 10H10A5.5 5.5 0 0 0 10 21H15" /></svg>
+        </button>
+        <button id="leer" aria-pressed="false" title="Muestra los textos en letras legibles">Leer</button>
+        <button id="pdf" class="main">Descargar PDF</button>
+      </div>
+    </header>
+    <main>
+      <aside>
+        <div class="tabs" role="tablist" aria-label="Herramientas">
+          <button role="tab" id="tab-add">Añadir</button><button role="tab" id="tab-edit">Editar</button
+          ><button role="tab" id="tab-page">Página</button><button role="tab" id="tab-books">Libros</button>
+        </div>
+        <div id="panel" role="tabpanel"></div>
+      </aside>
+      <section id="desk" aria-label="Mesa de trabajo">
+        <div id="stage"><p id="load">Preparando el pergamino…</p></div>
+        <div id="zoom">
+          <button id="zout" aria-label="Alejar">−</button><button id="zfit">Ajustar</button
+          ><button id="zin" aria-label="Acercar">+</button>
+        </div>
+        <nav id="strip" aria-label="Páginas del grimorio"></nav>
+      </section>
+    </main>
+    <div id="toast" role="status" aria-live="polite"></div>
+    <dialog id="exp" aria-labelledby="exp-t">
+      <form method="dialog">
+        <h2 id="exp-t">Descargar PDF</h2>
+        <label
+          >Páginas<select id="exp-pages">
+            <option value="all">Todo el grimorio</option>
+            <option value="one">Solo esta página</option>
+          </select></label
+        >
+        <label
+          >Tamaño<select id="exp-size">
+            <option value="1">A4</option>
+            <option value="0.7071">A5</option>
+          </select></label
+        >
+        <label class="chk"><input type="checkbox" id="exp-bg" checked />Incluir el fondo de pergamino</label>
+        <label class="chk"><input type="checkbox" id="exp-key" />Añadir al final la clave del alfabeto</label>
+        <p class="note">Sin fondo puedes imprimirlo sobre tu propio papel envejecido.</p>
+        <div class="row">
+          <button value="no">Cancelar</button><button id="exp-go" class="main" type="button">Descargar</button>
+        </div>
+      </form>
+    </dialog>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

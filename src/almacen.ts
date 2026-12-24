@@ -1,0 +1,120 @@
+// Guardado en este navegador y lectura segura de copias.
+import { ALFABETOS } from './alfabetos';
+import { FIG, SYM } from './art';
+import { TIPOS } from './papel';
+import { BORDERS, STYLES, book, page, uid } from './plantillas';
+import type { Elemento, Grimorio } from './tipos';
+
+type Suelto = Record<string, unknown>;
+
+const DB = new Promise<IDBDatabase | null>((ok) => {
+  try {
+    const r = indexedDB.open('grimorios', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('g', { keyPath: 'id' });
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => ok(null);
+    setTimeout(ok, 3000, null);
+  } catch {
+    ok(null);
+  }
+});
+const tx = async <R>(mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBRequest<R>): Promise<R | null> => {
+  const db = await DB;
+  if (!db) return null;
+  return new Promise<R>((ok, no) => {
+    const r = f(db.transaction('g', mode).objectStore('g'));
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => no(r.error);
+  });
+};
+export const store = {
+  all: () => tx<Grimorio[]>('readonly', (s) => s.getAll()).catch(() => null),
+  get: (id: string) => tx<Grimorio | undefined>('readonly', (s) => s.get(id)),
+  remove: (id: string) => tx('readwrite', (s) => s.delete(id)),
+  /** Devuelve false si el navegador no deja guardar. */
+  put: (g: Grimorio) =>
+    tx('readwrite', (s) => s.put(g)).then(
+      (r) => r !== null,
+      () => false,
+    ),
+};
+
+export function clean(raw: unknown): Grimorio {
+  const g = raw as Suelto;
+  const n = (v: unknown, d: number, a = -2000, b = 2000) =>
+      Number.isFinite(Number(v)) && v !== null ? Math.min(b, Math.max(a, Number(v))) : d,
+    s = (v: unknown, m = 4000) => String(v ?? '').slice(0, m),
+    of = (o: object, v: unknown, d: string) => (typeof v === 'string' && Object.hasOwn(o, v) ? v : d);
+  const col = (v: unknown, d = 'tinta') =>
+      typeof v === 'string' && /^(tinta|sangre|lapis|oro|verde|sepia|#[0-9a-f]{6})$/i.test(v) ? v : d,
+    imgs: Record<string, string> = {};
+  if (!g || !Array.isArray(g['pages']) || !g['pages'].length) throw new Error('No es un grimorio');
+  for (const [k, v] of Object.entries(g['imgs'] || {}))
+    if (/^\w+$/.test(k) && typeof v === 'string' && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v))
+      imgs[k] = v;
+  const fix = (e: Suelto): Elemento | undefined => {
+    const b = {
+      id: uid(),
+      x: n(e['x'], 50),
+      y: n(e['y'], 50),
+      w: n(e['w'], 100, 5, 1500),
+      rot: n(e['rot'], 0, -360, 360),
+      color: col(e['color']),
+    };
+    if (e['t'] === 'text')
+      return {
+        ...b,
+        t: 'text',
+        text: s(e['text']),
+        lang: of(ALFABETOS, e['lang'], 'mano'),
+        size: n(e['size'], 20, 4, 200),
+        lh: n(e['lh'], 1.35, 0.8, 4),
+        align: of({ left: 1, center: 1, right: 1 }, e['align'], 'left'),
+        cap: n(e['cap'], 0, 0, 2),
+        ul: +!!e['ul'],
+        wob: +!!e['wob'],
+        tr: +!!e['tr'],
+        vert: +!!e['vert'],
+      };
+    if (e['t'] === 'sym') return { ...b, t: 'sym', sym: of(SYM, e['sym'], 'estrella'), lw: n(e['lw'], 2, 0.2, 12) };
+    if (e['t'] === 'circle')
+      return {
+        ...b,
+        t: 'circle',
+        style: of(STYLES, e['style'], 'clasico'),
+        outer: s(e['outer'], 400),
+        inner: s(e['inner'], 400),
+        lang: of(ALFABETOS, e['lang'], 'pluma'),
+        fig: of(FIG, e['fig'], 'nada'),
+        node: of(SYM, e['node'], ''),
+        center: e['center'] === 'letra' ? 'letra' : of(SYM, e['center'], ''),
+        color2: col(e['color2']),
+        lw: n(e['lw'], 1.2, 0.2, 6),
+        seed: n(e['seed'], 1, 0, 1e6),
+      };
+    if (e['t'] === 'key') return { ...b, t: 'key', lang: of(ALFABETOS, e['lang'], 'pluma') };
+    if (e['t'] === 'img' && typeof e['src'] === 'string' && imgs[e['src']])
+      return { ...b, t: 'img', h: n(e['h'], 100, 5, 1500), src: e['src'], mul: +!!e['mul'] };
+    return undefined;
+  };
+  return {
+    ...book(
+      s(g['title'], 80) || 'Grimorio',
+      (g['pages'] as Suelto[]).slice(0, 200).map((p) =>
+        page(
+          (Array.isArray(p['els']) ? (p['els'] as Suelto[]) : [])
+            .slice(0, 500)
+            .map(fix)
+            .filter((e) => e !== undefined),
+          {
+            paper: of(TIPOS, p['paper'], 'pergamino'),
+            border: of(BORDERS, p['border'], 'nada'),
+            bphrase: s(p['bphrase'], 200),
+            blang: of(ALFABETOS, p['blang'], 'pluma'),
+          },
+        ),
+      ),
+    ),
+    imgs,
+  };
+}

@@ -1,0 +1,114 @@
+export type Punto = [x: number, y: number];
+/** Matriz afín en el orden de SVG y PDF: a b c d e f. */
+export type Matriz = [number, number, number, number, number, number];
+export type Orden = [orden: string, valores: number[]];
+export type Azar = () => number;
+/** Convierte el nombre de una tinta en un color según el papel. */
+export type Tinta = (color: string) => string;
+
+export interface Letra {
+  w: number;
+  d: string;
+}
+export interface Alfabeto {
+  name: string;
+  group: string;
+  /** Alfabeto de fantasía: se puede leer en español y entra en la clave del PDF. */
+  magic?: boolean;
+  /** Ancho del espacio, en milésimas. */
+  s: number;
+  /** Cada letra: ancho y trazado, en milésimas del tamaño. */
+  g: Record<string, [ancho: number, trazado: string]>;
+}
+export interface Simbolo {
+  name: string;
+  group: string;
+  s: string;
+  f: string;
+  w: number;
+  h: number;
+}
+export interface Capa {
+  d: string;
+  fill?: string;
+  stroke?: string;
+  lw?: number;
+}
+export interface Dibujo {
+  layers: Capa[];
+  w: number;
+  h: number;
+}
+
+export interface Caja {
+  x: number;
+  y: number;
+  w: number;
+  rot: number;
+}
+interface Base extends Caja {
+  id: string;
+  color: string;
+}
+/** Casillas guardadas como 0 o 1. */
+type Marca = number;
+export interface ElTexto extends Base {
+  t: 'text';
+  text: string;
+  lang: string;
+  size: number;
+  lh: number;
+  align: string;
+  /** 0 sin iniciales grandes, 1 solo la primera, 2 en cada párrafo. */
+  cap: number;
+  ul: Marca;
+  wob: Marca;
+  tr: Marca;
+  vert: Marca;
+}
+export interface ElSimbolo extends Base {
+  t: 'sym';
+  sym: string;
+  lw: number;
+}
+export interface ElCirculo extends Base {
+  t: 'circle';
+  style: string;
+  outer: string;
+  inner: string;
+  lang: string;
+  fig: string;
+  node: string;
+  center: string;
+  color2: string;
+  lw: number;
+  seed: number;
+}
+export interface ElClave extends Base {
+  t: 'key';
+  lang: string;
+}
+export interface ElImagen extends Base {
+  t: 'img';
+  h: number;
+  src: string;
+  mul: Marca;
+}
+export type Elemento = ElTexto | ElSimbolo | ElCirculo | ElClave | ElImagen;
+
+export interface Pagina {
+  id: string;
+  paper: string;
+  border: string;
+  bphrase: string;
+  blang: string;
+  els: Elemento[];
+}
+export interface Grimorio {
+  id: string;
+  v: 1;
+  title: string;
+  pages: Pagina[];
+  imgs: Record<string, string>;
+  at: number;
+}
