@@ -872,7 +872,7 @@ dialog {
 #inicio h2 {
   font: 500 30px/1.1 var(--goth);
   color: var(--acc);
-  margin: 44px 0 14px;
+  margin: 30px 0 14px;
 }
 .mesa,
 .balda,
@@ -894,7 +894,7 @@ dialog {
   display: grid;
   justify-items: center;
   gap: 2px;
-  width: min(250px, 40vw);
+  width: min(250px, 40vw, max(130px, 25vh));
   padding: 0;
   border: 0;
   background: none;

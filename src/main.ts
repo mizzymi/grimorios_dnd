@@ -1,7 +1,7 @@
 import './estilo.css';
 import { ALFABETOS, HABLANTES } from './alfabetos';
 import { alinear, distribuir, iman, union, type Eje, type Referencia, type Sitio } from './alinear';
-import { clean, store, upgrade } from './almacen';
+import { clean, store, upgrade, type Sitio as Guardado } from './almacen';
 import { FIG, SYM } from './art';
 import { DEL_SIMBOLO, ELEMENTOS, ORIGINAL, PALETA, claveImagen, getPixels, imageUrl, type Pixeles } from './elementos';
 import { alfabeto, variante } from './letras';
@@ -53,13 +53,6 @@ interface Recuadro {
   cajas: [string, Marco4][];
 }
 type Gesto = Tirador | Mover | Recuadro;
-declare global {
-  interface Window {
-    claude?: {
-      use(name: 'downloads'): Promise<{ save(r: { filename: string; data: Blob }): Promise<unknown> } | null>;
-    };
-  }
-}
 
 const $ = (id: string) => document.getElementById(id)!;
 const $i = (id: string) => $(id) as HTMLInputElement;
@@ -89,9 +82,9 @@ const flush = async () => {
   timer = 0;
   G.at = Date.now();
   G.pag = cur;
-  if (!(await store.put(clone(G))) && !warned) {
+  if ((await store.put(clone(G))) === 'nada' && !warned) {
     warned = true;
-    toast('Este navegador no deja guardar. Usa «Guardar copia» en Libros.');
+    toast('Aquí no se puede guardar. Usa «Guardar copia» en Libros antes de cerrar.');
   }
 };
 const save = () => {
@@ -764,7 +757,7 @@ const VIEWS: Record<Vista, () => string> = {
     );
   },
   books: () =>
-    `<h2>Tus grimorios</h2><div id="list"></div><button data-act="menu" style="width:100%">Volver al menú</button><h2>Copias</h2><div class="two"><button data-act="exp">Guardar copia</button><button data-act="imp">Abrir copia</button></div><p class="note">Los grimorios se guardan solos en este navegador. Guarda una copia para llevarlos a otro dispositivo.</p><h2>Créditos</h2><p class="note">Alfabetos de fantasía: Pixel Sagas (Neale Davidson), Infernal de Tenka Digi, para uso personal no comercial; gigante, Ny Stormning de Cannot Into Space Fonts. Letras legibles: Caveat, Pirata One e IM Fell English. Proyecto de aficionados, sin relación con Wizards of the Coast.</p>`,
+    `<h2>Tus grimorios</h2><div id="list"></div><button data-act="menu" style="width:100%">Volver al menú</button><h2>Copias</h2><div class="two"><button data-act="exp">Guardar copia</button><button data-act="imp">Abrir copia</button></div><p class="note">Todos tus grimorios se guardan solos. Guarda una copia para llevarlos a otro dispositivo.</p><h2>Créditos</h2><p class="note">Alfabetos de fantasía: Pixel Sagas (Neale Davidson), Infernal de Tenka Digi, para uso personal no comercial; gigante, Ny Stormning de Cannot Into Space Fonts. Letras legibles: Caveat, Pirata One e IM Fell English. Proyecto de aficionados, sin relación con Wizards of the Coast.</p>`,
 };
 function panel(t?: Vista): void {
   if (t) tab = t;
@@ -785,7 +778,7 @@ function panel(t?: Vista): void {
 }
 async function list() {
   if (timer) await flush();
-  const all = (await store.all()) ?? [G],
+  const all = await store.all(),
     box = document.getElementById('list');
   if (!box) return;
   box.innerHTML = '';
@@ -817,7 +810,6 @@ function open(g: Grimorio) {
   draw();
   strip(true);
   hist();
-  save();
 }
 const select = (id: string | null) => pickAll(id ? [id] : []);
 function pickAll(ids: string[]) {
@@ -842,6 +834,7 @@ function go(i: number) {
   const n = G.pages.length,
     antes = abierta;
   cur = Math.max(0, Math.min(n - 1, i));
+  marcapaginas(G.id, cur);
   abierta = apertura(n, cur);
   sels = [];
   varios = false;
@@ -993,8 +986,8 @@ $('panel').addEventListener('click', (ev) => {
 });
 async function swap(id: string) {
   await flush();
-  const g = await store.get(id);
-  if (g) enter(g);
+  const g = (await store.all()).find((x) => x.id === id);
+  if (g) enter(clone(g));
 }
 async function kill(id: string) {
   if (id === G.id) {
@@ -1063,7 +1056,7 @@ const importar = () =>
     try {
       const g = clean(JSON.parse(await f.text()));
       if (G) await flush();
-      enter(g);
+      enter(g, true);
       toast('Copia abierta.');
     } catch {
       toast('Ese archivo no es una copia de un grimorio.');
@@ -1320,7 +1313,7 @@ addEventListener('keydown', (ev) => {
   if (c && k === 's') {
     ev.preventDefault();
     void flush().then(() => {
-      if (!warned) toast('Guardado en este navegador.');
+      if (!warned) toast('Guardado.');
     });
     return;
   }
@@ -1623,27 +1616,66 @@ function paintMenu() {
         : ''
     }<button class="carta" data-m="nuevo"><span class="tomo vacio">+</span><b>Nuevo libro</b><span>Elige título, idioma y tapa</span></button></div>${
       otros.length
-        ? `<h2>Tus otros grimorios</h2><div class="balda">${otros.map((g) => `<div><button class="carta" data-abre="${g.id}"><span class="tomo" data-tapa="${g.id}"></span><span>${esc(g.title || 'Sin título')}</span></button><button class="quita" data-quita="${g.id}">Borrar</button></div>`).join('')}</div>`
+        ? `<h2>Tus otros grimorios (${otros.length})</h2><div class="balda">${otros.map((g) => `<div><button class="carta" data-abre="${g.id}"><span class="tomo" data-tapa="${g.id}"></span><span>${esc(g.title || 'Sin título')}</span></button><button class="quita" data-quita="${g.id}">Borrar</button></div>`).join('')}</div>`
         : ''
-    }<div class="pie"><button data-m="ejemplo">Ver el libro de ejemplo</button><button data-m="copia">Abrir una copia</button></div><p class="note">Todo se guarda solo en este navegador.</p>`;
+    }<div class="pie"><button data-m="ejemplo">Ver el libro de ejemplo</button><button data-m="copia">Abrir una copia</button></div><p class="note" id="aviso"></p>`;
+  avisar();
   covers();
 }
+const leer = async () => {
+  libros = (await store.all()).map((g) => upgrade(clone(g))).sort((a, b) => b.at - a.at);
+};
+let sitio: Guardado | null = null;
+const avisar = () => {
+  const a = document.getElementById('aviso');
+  if (!a || !sitio) return;
+  a.textContent = {
+    cuenta: 'Todos tus libros se guardan solos con esta página, en tu cuenta de Claude.',
+    navegador: 'Todos tus libros se guardan solos en este navegador.',
+    nada: 'Aquí no se puede guardar: los libros se perderán al cerrar la página. Dentro de cada uno, en «Libros», puedes guardar una copia.',
+  }[sitio];
+};
 async function showMenu() {
   paso?.acabar();
   if (timer) await flush();
-  libros = ((await store.all()) ?? (G ? [G] : [])).map(upgrade).sort((a, b) => b.at - a.at);
+  await leer();
   nuevo = null;
   $('inicio').hidden = false;
   document.querySelector('header')!.inert = document.querySelector('main')!.inert = true;
   paintMenu();
   $('inicio').scrollTop = 0;
+  // Los de la cuenta tardan un poco más: se añaden cuando llegan, si el menú sigue a la vista.
+  void store.donde().then(async (d) => {
+    sitio = d;
+    avisar();
+    if (!(await store.juntar())) return;
+    await leer();
+    // Si ya se había abierto uno y en la cuenta hay una versión más nueva, se cambia, salvo que se haya tocado.
+    const g = $('inicio').hidden && !undo.length && !timer ? libros.find((x) => x.id === G.id && x.at > G.at) : null;
+    if (g) {
+      open(clone(g));
+      panel();
+    }
+    if (!$('inicio').hidden && !nuevo) paintMenu();
+  });
+}
+/** Página por la que se dejó cada libro en este navegador. Con página, la apunta. */
+function marcapaginas(id: string, pag?: number): number | null {
+  try {
+    if (pag !== undefined) localStorage.setItem('pagina-' + id, String(pag));
+    const v = localStorage.getItem('pagina-' + id);
+    return v === null ? null : Number(v);
+  } catch {
+    return null;
+  }
 }
 /** Entra en un libro: aparece cerrado y se abre por donde se dejó. */
-function enter(g: Grimorio) {
-  const pag = Math.max(1, g.pag ?? 1);
+function enter(g: Grimorio, estrena = false) {
+  const pag = Math.max(1, marcapaginas(g.id) ?? g.pag ?? 1);
   $('inicio').hidden = true;
   document.querySelector('header')!.inert = document.querySelector('main')!.inert = false;
   open(g);
+  if (estrena) save();
   panel('add');
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return go(pag);
   cur = 0;
@@ -1660,7 +1692,7 @@ $('inicio').addEventListener('submit', (ev) => {
     title = nuevo.title.trim() || 'Mi grimorio',
     dentro = [newPage('portada', lang), newPage('blanca', lang)];
   for (const e of dentro[0]!.els) if (e.t === 'text' && e.text === 'Mi grimorio') e.text = title;
-  enter(bound(title, dentro, lang, paper));
+  enter(bound(title, dentro, lang, paper), true);
 });
 $('inicio').addEventListener('input', (ev) => {
   if (!nuevo || (ev.target as Element).id !== 'n-t') return;
@@ -1673,7 +1705,7 @@ $('inicio').addEventListener('click', (ev) => {
   const d = b.dataset,
     m = d['m'],
     abre = libros.find((g) => g.id === (m === 'seguir' ? libros[0]?.id : d['abre']));
-  if (abre) return enter(abre);
+  if (abre) return enter(clone(abre));
   if (m === 'nuevo') {
     nuevo = { title: '', lang: 'pluma', paper: GRANATE };
     paintMenu();
@@ -1681,7 +1713,7 @@ $('inicio').addEventListener('click', (ev) => {
   } else if (m === 'lista') {
     nuevo = null;
     paintMenu();
-  } else if (m === 'ejemplo') enter(sample());
+  } else if (m === 'ejemplo') enter(sample(), true);
   else if (m === 'copia') importar();
   else if (d['cuero'] && nuevo) {
     nuevo.paper = CUERO + d['cuero'];
@@ -1697,7 +1729,10 @@ $('inicio').addEventListener('click', (ev) => {
       b.textContent = '¿Seguro?';
       return;
     }
-    if (G?.id === d['quita']) clearTimeout(timer);
+    if (G?.id === d['quita']) {
+      clearTimeout(timer);
+      timer = 0;
+    }
     void store.remove(d['quita']).then(showMenu);
   }
 });

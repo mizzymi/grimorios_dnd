@@ -3,6 +3,7 @@ import { ALFABETOS } from './alfabetos';
 import { FIG, SYM } from './art';
 import { DEL_SIMBOLO } from './elementos';
 import './letras';
+import { bajar, encolar, hayNube } from './nube';
 import { esPapel } from './papel';
 import { BORDERS, STYLES, book, newBack, newCover, page, uid } from './plantillas';
 import type { Elemento, Grimorio } from './tipos';
@@ -29,17 +30,57 @@ const tx = async <R>(mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBRequ
     r.onerror = () => no(r.error);
   });
 };
+/** Todos los libros de esta visita. Es lo único que queda si el navegador no deja guardar. */
+const memoria = new Map<string, Grimorio>();
 export const store = {
-  all: () => tx<Grimorio[]>('readonly', (s) => s.getAll()).catch(() => null),
-  get: (id: string) => tx<Grimorio | undefined>('readonly', (s) => s.get(id)),
-  remove: (id: string) => tx('readwrite', (s) => s.delete(id)),
-  /** Devuelve false si el navegador no deja guardar. */
-  put: (g: Grimorio) =>
-    tx('readwrite', (s) => s.put(g)).then(
+  /** Todos los libros: los de esta visita y los guardados en el navegador; de cada uno, la versión más nueva. */
+  all: async (): Promise<Grimorio[]> => {
+    for (const g of (await tx<Grimorio[]>('readonly', (s) => s.getAll()).catch(() => null)) ?? [])
+      if ((memoria.get(g.id)?.at ?? 0) < g.at) memoria.set(g.id, g);
+    return [...memoria.values()];
+  },
+  remove: async (id: string) => {
+    memoria.delete(id);
+    encolar(id, null);
+    await tx('readwrite', (s) => s.delete(id)).catch(() => null);
+  },
+  /** Dónde queda guardado. «nada»: se perderá al cerrar la página. */
+  put: async (g: Grimorio): Promise<Sitio> => {
+    memoria.set(g.id, g);
+    encolar(g.id, g);
+    const local = await tx('readwrite', (s) => s.put(g)).then(
       (r) => r !== null,
       () => false,
-    ),
+    );
+    return local ? 'navegador' : (await hayNube()) ? 'cuenta' : 'nada';
+  },
+  /** Junta los libros de la cuenta con los de aquí y sube los que faltaban. Devuelve si ha cambiado algo. */
+  juntar: async (): Promise<boolean> => {
+    const n = await bajar();
+    if (!n) return false;
+    await store.all();
+    let cambio = false;
+    const at: Record<string, number> = { ...n.borrados };
+    for (const g of n.libros) {
+      at[g.id] = g.at;
+      if ((memoria.get(g.id)?.at ?? 0) >= g.at) continue;
+      memoria.set(g.id, g);
+      await tx('readwrite', (s) => s.put(g)).catch(() => null);
+      cambio = true;
+    }
+    for (const [id, g] of memoria) {
+      if (g.at > (at[id] ?? 0)) encolar(id, g);
+      else if (id in n.borrados) {
+        memoria.delete(id);
+        await tx('readwrite', (s) => s.delete(id)).catch(() => null);
+        cambio = true;
+      }
+    }
+    return cambio;
+  },
+  donde: async (): Promise<Sitio> => ((await hayNube()) ? 'cuenta' : (await DB) ? 'navegador' : 'nada'),
 };
+export type Sitio = 'cuenta' | 'navegador' | 'nada';
 
 /** Pone al día un grimorio guardado: quita los símbolos retirados, completa los círculos y pone las tapas. */
 export function upgrade(g: Grimorio): Grimorio {
