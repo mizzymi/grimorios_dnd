@@ -73,6 +73,8 @@ export interface ElSimbolo extends Base {
 }
 export interface ElCirculo extends Base {
   t: 'circle';
+  /** El texto decide la figura, los anillos y los símbolos. */
+  auto: Marca;
   style: string;
   outer: string;
   inner: string;

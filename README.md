@@ -19,7 +19,8 @@ npm run build    # comprueba los tipos y genera dist/
 | `src/main.ts` | Editor: panel, arrastre, historial y descargas |
 | `src/plantillas.ts` | Elementos nuevos y páginas ya montadas |
 | `src/render.ts` | Convierte textos, círculos y marcos en trazados |
-| `src/circulos.ts` | Círculos caligráfico, sangriento y quebrado |
+| `src/circulos.ts` | Círculos generados: clásico, caligráfico, sangriento y quebrado |
+| `src/destino.ts` | Lo que el texto de un círculo decide: semilla, símbolos y estilo |
 | `src/art.ts` | Símbolos y geometría |
 | `src/papel.ts` | Fondos de papel y tintas |
 | `src/pdf.ts` | Escritor de PDF vectorial |

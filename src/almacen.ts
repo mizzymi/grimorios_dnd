@@ -81,6 +81,7 @@ export function clean(raw: unknown): Grimorio {
       return {
         ...b,
         t: 'circle',
+        auto: e['auto'] === undefined ? 1 : +!!e['auto'],
         style: of(STYLES, e['style'], 'clasico'),
         outer: s(e['outer'], 400),
         inner: s(e['inner'], 400),
@@ -90,7 +91,7 @@ export function clean(raw: unknown): Grimorio {
         center: e['center'] === 'letra' ? 'letra' : of(SYM, e['center'], ''),
         color2: col(e['color2']),
         lw: n(e['lw'], 1.2, 0.2, 6),
-        seed: n(e['seed'], 1, 0, 1e6),
+        seed: n(e['seed'], 0, 0, 1e6),
       };
     if (e['t'] === 'key') return { ...b, t: 'key', lang: of(ALFABETOS, e['lang'], 'pluma') };
     if (e['t'] === 'img' && typeof e['src'] === 'string' && imgs[e['src']])

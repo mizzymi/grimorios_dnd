@@ -234,7 +234,14 @@ const F = {
     `<label class="chk"><input type="checkbox" id="f-${k}" data-k="${k}"${v ? ' checked' : ''}>${l}</label>`,
   col: (k: string, l: string, v: string) => {
     const i = inkFor(P().paper),
-      n: Record<string, string> = { tinta: 'Tinta', sangre: 'Sangre', lapis: 'Lapislázuli', oro: 'Oro', verde: 'Verde', sepia: 'Sepia' };
+      n: Record<string, string> = {
+        tinta: 'Tinta',
+        sangre: 'Sangre',
+        lapis: 'Lapislázuli',
+        oro: 'Oro',
+        verde: 'Verde',
+        sepia: 'Sepia',
+      };
     return `<h3>${l}</h3><div class="cols">${Object.keys(n)
       .map(
         (c) =>
@@ -292,7 +299,7 @@ const label = (e: Elemento) =>
     : e.t === 'sym'
       ? SYM[e.sym]!.name
       : e.t === 'circle'
-        ? 'Círculo ' + STYLES[e.style]!.toLowerCase()
+        ? 'Círculo: ' + (e.outer || STYLES[e.style]!)
         : NAMES[e.t];
 
 const VIEWS: Record<Vista, () => string> = {
@@ -307,8 +314,11 @@ const VIEWS: Record<Vista, () => string> = {
     .map(([k, n]) => `<button data-add="${k}">${n}</button>`)
     .join('')}</div>
       <h2>Círculos mágicos</h2><div class="circ">${Object.entries(STYLES)
+        .filter(([k]) => k !== 'texto')
         .map(([k, n]) => `<button data-circ="${k}">${(icons[k] ??= circIcon(k))}${n}</button>`)
-        .join('')}</div>
+        .join(
+          '',
+        )}</div><button data-circ="texto" style="width:100%;margin-top:8px">Que el texto elija el estilo</button><p class="note">El dibujo nace de lo que escribas en el círculo.</p>
       <h2>Símbolos</h2><input id="buscar" type="search" placeholder="Buscar: luna, fuego, espada…" aria-label="Buscar símbolo" value="${esc(q)}"><div id="symgrid">${symGrid()}</div>
       <h2>Tus dibujos</h2><button data-act="img">Subir una imagen</button><p class="note">Los dibujos con fondo blanco se funden con el pergamino.</p>`,
   edit: () => {
@@ -353,27 +363,33 @@ const VIEWS: Record<Vista, () => string> = {
     if (e.t === 'circle')
       h +=
         F.sel('style', 'Estilo', opts(STYLES, e.style)) +
-        (e.style === 'clasico'
-          ? ''
-          : '<button data-act="seed" style="width:100%;margin-bottom:12px">Trazar otra variante</button>') +
         F.txt('outer', 'Texto exterior', e.outer) +
         F.txt('inner', 'Texto interior', e.inner) +
+        F.chk('auto', 'El texto decide el dibujo', e.auto) +
+        (e.auto
+          ? '<p class="note">Cada texto da un círculo distinto, y el mismo texto da siempre el mismo. Palabras como fuego, luna o dragón ponen su símbolo.</p>'
+          : '') +
+        (e.auto || e.style !== 'clasico'
+          ? '<button data-act="seed" style="width:100%;margin-bottom:12px">Otra versión con el mismo texto</button>'
+          : '') +
         F.sel('lang', 'Alfabeto', langs(e.lang)) +
-        (e.style === 'clasico'
+        (e.style === 'clasico' && !e.auto
           ? F.sel('fig', 'Figura', opts(Object.fromEntries(Object.entries(FIG).map(([k, f]) => [k, f[0]])), e.fig))
           : '') +
-        (e.style === 'clasico' || e.style === 'quebrado'
+        (!e.auto && (e.style === 'clasico' || e.style === 'quebrado')
           ? F.sel(
               'node',
               e.style === 'clasico' ? 'Símbolo en las puntas' : 'Símbolo en los sectores',
               opts({ '': 'Ninguno' }, e.node) + symOpts(e.node),
             )
           : '') +
-        F.sel(
-          'center',
-          'Centro',
-          opts({ '': 'Vacío', letra: 'Primera letra del texto' }, e.center) + symOpts(e.center),
-        ) +
+        (e.auto
+          ? ''
+          : F.sel(
+              'center',
+              'Centro',
+              opts({ '': 'Vacío', letra: 'Primera letra del texto' }, e.center) + symOpts(e.center),
+            )) +
         F.range('w', 'Tamaño', Math.round(e.w), 80, 590) +
         F.range('lw', 'Grosor', e.lw, 0.4, 4, 0.1) +
         F.col('color', 'Color principal', e.color) +
@@ -447,6 +463,9 @@ async function list() {
 }
 function open(g: Grimorio) {
   G = g;
+  // Los círculos de la primera versión no tenían esta opción.
+  for (const e of G.pages.flatMap((p) => p.els))
+    if (e.t === 'circle' && e.auto === undefined) Object.assign(e, { auto: 1, seed: 0 });
   cur = 0;
   sel = null;
   undo = [];
@@ -514,7 +533,7 @@ $('panel').addEventListener('change', (ev) => {
   const k = (ev.target as HTMLElement).dataset['k'];
   if (!k) return;
   commit();
-  if (['style', 'vert', 'p.border', 'p.paper'].includes(k)) panel();
+  if (['style', 'auto', 'vert', 'p.border', 'p.paper'].includes(k)) panel();
 });
 $('panel').addEventListener('click', (ev) => {
   const b = (ev.target as Element).closest('button');
@@ -536,9 +555,7 @@ $('panel').addEventListener('click', (ev) => {
   if (d['circ'])
     return add(
       C(cx(340), 200, 340, d['circ'], {
-        center: d['circ'] === 'clasico' ? 'dragon' : 'letra',
         color: d['circ'] === 'quebrado' ? 'sangre' : 'tinta',
-        seed: Math.floor(Math.random() * 1e4),
       }),
     );
   if (d['sym']) {

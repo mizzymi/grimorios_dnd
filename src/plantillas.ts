@@ -4,6 +4,7 @@ import type { ElCirculo, ElClave, ElSimbolo, ElTexto, Elemento, Grimorio, Pagina
 export const uid = () => Math.random().toString(36).slice(2, 9);
 
 export const STYLES: Record<string, string> = {
+  texto: 'Lo elige el texto',
   clasico: 'Clásico',
   caligrafico: 'Caligráfico',
   sangriento: 'Sangriento',
@@ -59,6 +60,7 @@ export const S = (x: number, y: number, w: number, sym: string, o: Partial<ElSim
 export const C = (x: number, y: number, w: number, style: string, o: Partial<ElCirculo> = {}): ElCirculo => ({
   id: uid(),
   t: 'circle',
+  auto: 1,
   x,
   y,
   w,
@@ -72,7 +74,7 @@ export const C = (x: number, y: number, w: number, style: string, o: Partial<ElC
   color: 'tinta',
   color2: 'sangre',
   lw: 1.2,
-  seed: 1,
+  seed: 0,
   rot: 0,
   ...o,
 });

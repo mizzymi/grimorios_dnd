@@ -1,7 +1,8 @@
 // Convierte los elementos de una página en capas de trazado. Lo usan la pantalla y el PDF.
-import { FIG, SYM, TAU, braid, cir, hash, place, poly, r2, ring, rng, sphere, star, tf } from './art';
-import { A_PINCEL } from './circulos';
-import { FALL, adv, alfabeto, glyph, mul, space, symH, symLayers } from './letras';
+import { FIG, SYM, braid, cir, hash, place, poly, r2, ring, rng, sphere, star, tf } from './art';
+import { A_PINCEL, generado } from './circulos';
+import { destino } from './destino';
+import { FALL, adv, alfabeto, around, glyph, mul, space, symH, symLayers } from './letras';
 import type { Caja, Capa, Dibujo, ElCirculo, ElClave, ElTexto, Elemento, Matriz, Punto, Tinta } from './tipos';
 
 /** Tamaño de página en puntos (A4). */
@@ -145,56 +146,17 @@ function column(e: ElTexto, lang: string, ink: Tinta): Dibujo {
   return { layers, w: e.w, h: Math.max(max, e.size) };
 }
 
-// Texto a lo largo de una circunferencia; repite la frase hasta llenarla.
-function around(str: string, lang: string, r: number, size: number) {
-  const s = [...str.replace(/\s+/g, ' ').trim()];
-  if (!s.length) return '';
-  const k = size / 1000,
-    w1 = s.reduce((a, c) => a + adv(lang, c) * k, 0) + size * 1.1,
-    C = TAU * r;
-  const n = Math.max(1, Math.round(C / w1)),
-    sq = C / (n * w1);
-  return around2(s, lang, r, sq < 0.75 ? size * sq : size, n);
-}
-function around2(s: string[], lang: string, r: number, size: number, n: number) {
-  const k = size / 1000,
-    tot = n * (s.reduce((a, c) => a + adv(lang, c) * k, 0) + size * 1.1),
-    f = TAU / tot;
-  let a = -Math.PI / 2 + size * 0.55 * f,
-    o = '';
-  for (let i = 0; i < n; i++) {
-    for (const ch of s) {
-      const w = adv(lang, ch) * k,
-        g = ch !== ' ' && glyph(lang, ch),
-        m = a + (w / 2) * f;
-      if (g)
-        o += tf(g.d, mul(place(r * Math.cos(m), r * Math.sin(m), k, m + Math.PI / 2), [1, 0, 0, 1, -g.w / 2, 280]));
-      a += w * f;
-    }
-    const q = a + size * 0.55 * f;
-    o += tf(
-      poly([
-        [0, -1],
-        [0.6, 0],
-        [0, 1],
-        [-0.6, 0],
-      ]),
-      place(r * Math.cos(q), r * Math.sin(q), size * 0.16, q + Math.PI / 2),
-    );
-    a += size * 1.1 * f;
-  }
-  return o;
-}
 function circle(e: ElCirculo, ink: Tinta, read: boolean): Dibujo {
   const R0 = e.w / 2,
     c = ink(e.color),
     c2 = ink(e.color2 || e.color),
     lang = legible(e.lang, read),
     lw = e.lw || 1.2;
-  const hand = A_PINCEL[e.style];
+  const D = destino(e),
+    hand = D.style === 'clasico' && e.auto ? generado : A_PINCEL[D.style];
   if (hand)
     return {
-      layers: hand(e, R0, c, c2, lang, rng(hash(e.id) + (e.seed || 0) * 977), lw / 1.2).map((l) => ({
+      layers: hand({ ...e, center: D.center, node: D.node }, D, R0, c, c2, lang, rng(D.seed), lw / 1.2).map((l) => ({
         ...l,
         d: tf(l.d, [1, 0, 0, 1, R0, R0]),
       })),
