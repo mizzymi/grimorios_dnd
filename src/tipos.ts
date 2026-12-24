@@ -119,7 +119,8 @@ export interface Pagina {
 }
 export interface Grimorio {
   id: string;
-  v: 1;
+  /** Versión del formato; upgrade() pone al día las anteriores. */
+  v: number;
   title: string;
   pages: Pagina[];
   imgs: Record<string, string>;

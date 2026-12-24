@@ -1,6 +1,7 @@
 // Guardado en este navegador y lectura segura de copias.
 import { ALFABETOS } from './alfabetos';
 import { FIG, SYM } from './art';
+import { DEL_SIMBOLO } from './elementos';
 import './letras';
 import { TIPOS } from './papel';
 import { BORDERS, STYLES, book, page, uid } from './plantillas';
@@ -46,12 +47,14 @@ export function upgrade(g: Grimorio): Grimorio {
     p.els = p.els.filter((e) => e.t !== 'sym' || Object.hasOwn(SYM, e.sym));
     for (const e of p.els) {
       if (e.t !== 'circle') continue;
+      if (g.v < 2) Object.assign(e, { color: DEL_SIMBOLO, color2: DEL_SIMBOLO });
       if (e.auto === undefined) Object.assign(e, { auto: 1, seed: 0 });
       if (e.full === undefined) e.full = 1;
       if (!Object.hasOwn(SYM, e.node)) e.node = '';
       if (e.center !== 'letra' && !Object.hasOwn(SYM, e.center)) e.center = '';
     }
   }
+  g.v = 2;
   return g;
 }
 
@@ -62,7 +65,7 @@ export function clean(raw: unknown): Grimorio {
     s = (v: unknown, m = 4000) => String(v ?? '').slice(0, m),
     of = (o: object, v: unknown, d: string) => (typeof v === 'string' && Object.hasOwn(o, v) ? v : d);
   const col = (v: unknown, d = 'tinta') =>
-      typeof v === 'string' && /^(tinta|sangre|lapis|oro|verde|sepia|original|#[0-9a-f]{6})$/i.test(v) ? v : d,
+      typeof v === 'string' && /^(tinta|sangre|lapis|oro|verde|sepia|original|simbolo|#[0-9a-f]{6})$/i.test(v) ? v : d,
     imgs: Record<string, string> = {};
   if (!g || !Array.isArray(g['pages']) || !g['pages'].length) throw new Error('No es un grimorio');
   for (const [k, v] of Object.entries(g['imgs'] || {}))
@@ -134,6 +137,7 @@ export function clean(raw: unknown): Grimorio {
         ),
       ),
     ),
+    v: n(g['v'], 1, 1, 2),
     imgs,
   };
 }

@@ -1,22 +1,22 @@
-// Los símbolos del grimorio: un dibujo en color por elemento.
+// Los símbolos del grimorio: un dibujo en color por elemento, con sus dos colores principales.
 // Para añadir otro: guarda su imagen con fondo transparente en src/simbolos/ y apúntalo en LISTA.
 import { SYM } from './art';
 import type { CapaImagen } from './tipos';
 
-const LISTA: [archivo: string, nombre: string, ancho: number, alto: number][] = [
-  ['fuego', 'Fuego', 281, 860],
-  ['agua', 'Agua', 315, 860],
-  ['tierra', 'Tierra', 223, 860],
-  ['viento', 'Viento', 316, 860],
-  ['rayo', 'Rayo', 290, 860],
-  ['hielo', 'Hielo', 296, 860],
-  ['magma', 'Magma', 339, 860],
-  ['naturaleza', 'Naturaleza', 283, 860],
-  ['luz', 'Luz', 310, 860],
-  ['sombra', 'Sombra', 293, 860],
-  ['celestial', 'Celestial', 383, 860],
-  ['mistico', 'Místico', 297, 860],
-  ['neutral', 'Neutral', 322, 860],
+const LISTA: [archivo: string, nombre: string, ancho: number, alto: number, primario: string, secundario: string][] = [
+  ['fuego', 'Fuego', 281, 860, '#83392d', '#d18241'],
+  ['agua', 'Agua', 315, 860, '#2f5b5d', '#97b5ae'],
+  ['tierra', 'Tierra', 223, 860, '#5e6a41', '#a0804c'],
+  ['viento', 'Viento', 316, 860, '#50553c', '#969c8b'],
+  ['rayo', 'Rayo', 290, 860, '#6b7a9f', '#837493'],
+  ['hielo', 'Hielo', 296, 860, '#444c56', '#798592'],
+  ['magma', 'Magma', 339, 860, '#3d2d25', '#c8581a'],
+  ['naturaleza', 'Naturaleza', 283, 860, '#61673e', '#a0a772'],
+  ['luz', 'Luz', 310, 860, '#745c38', '#e2b563'],
+  ['sombra', 'Sombra', 293, 860, '#4a353b', '#765861'],
+  ['celestial', 'Celestial', 383, 860, '#413b61', '#8e764a'],
+  ['mistico', 'Místico', 297, 860, '#5f4e6e', '#9e8cae'],
+  ['neutral', 'Neutral', 322, 860, '#3b3834', '#8a847e'],
 ];
 const FOTOS = import.meta.glob<string>('./simbolos/*.webp', { eager: true, query: '?url', import: 'default' });
 
@@ -29,6 +29,12 @@ for (const [archivo, name, w, h] of LISTA) {
   SYM[idElemento(archivo)] = { name, group: 'Elementos', w: 100, h: (100 * h) / w, img };
 }
 
+/** Colores principales de cada símbolo, tomados de su dibujo: [primario, secundario]. */
+export const PALETA: Partial<Record<string, [string, string]>> = Object.fromEntries(
+  LISTA.map(([archivo, , , , a, b]) => [idElemento(archivo), [a, b]]),
+);
+/** Color especial de los círculos: el de su símbolo. */
+export const DEL_SIMBOLO = 'simbolo';
 /** Color especial: el dibujo con sus propios colores. */
 export const ORIGINAL = 'original';
 

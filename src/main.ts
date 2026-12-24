@@ -2,7 +2,7 @@ import './estilo.css';
 import { ALFABETOS } from './alfabetos';
 import { clean, store, upgrade } from './almacen';
 import { FIG, SYM } from './art';
-import { ORIGINAL, claveImagen, getPixels, imageUrl, type Pixeles } from './elementos';
+import { DEL_SIMBOLO, ELEMENTOS, ORIGINAL, PALETA, claveImagen, getPixels, imageUrl, type Pixeles } from './elementos';
 import { alfabeto } from './letras';
 import { TIPOS, getPaper, inkFor, type Fondo } from './papel';
 import { makePDF, type ImagenPDF, type PaginaPDF } from './pdf';
@@ -233,6 +233,15 @@ const symOpts = (v: string) => {
     .map(([n, o]) => `<optgroup label="${esc(n)}">${opts(o, v)}</optgroup>`)
     .join('');
 };
+const swatches = (k: string, l: string, v: string, n: Record<string, string>) => {
+  const i = inkFor(P().paper);
+  return `<h3>${l}</h3><div class="cols">${Object.entries(n)
+    .map(
+      ([c, name]) =>
+        `<button data-col="${k}" data-v="${c}" style="--c:${c === ORIGINAL || c === DEL_SIMBOLO ? 'conic-gradient(#c8432b,#e2a13a,#7f9a4b,#3f8f88,#6a62a8,#c8432b)' : i(c)}" aria-label="${name}" title="${name}" aria-pressed="${c === v}"></button>`,
+    )
+    .join('')}</div>`;
+};
 const F = {
   range: (k: string, l: string, v: number, a: number, b: number, s = 1, u = '') =>
     `<label>${l}<output id="o-${k}">${+(+v).toFixed(2)}${u}</output><input type="range" id="f-${k}" data-k="${k}" data-u="${u}" min="${a}" max="${b}" step="${s}" value="${v}"></label>`,
@@ -240,24 +249,23 @@ const F = {
   txt: (k: string, l: string, v: string) => `<label>${l}<input id="f-${k}" data-k="${k}" value="${esc(v)}"></label>`,
   chk: (k: string, l: string, v: number) =>
     `<label class="chk"><input type="checkbox" id="f-${k}" data-k="${k}"${v ? ' checked' : ''}>${l}</label>`,
-  col: (k: string, l: string, v: string, original = false) => {
-    const i = inkFor(P().paper),
-      n: Record<string, string> = {
-        ...(original && { [ORIGINAL]: 'Colores originales' }),
-        tinta: 'Tinta',
-        sangre: 'Sangre',
-        lapis: 'Lapislázuli',
-        oro: 'Oro',
-        verde: 'Verde',
-        sepia: 'Sepia',
-      };
-    return `<h3>${l}</h3><div class="cols">${Object.keys(n)
-      .map(
-        (c) =>
-          `<button data-col="${k}" data-v="${c}" style="--c:${c === ORIGINAL ? 'conic-gradient(#c8432b,#e2a13a,#7f9a4b,#3f8f88,#6a62a8,#c8432b)' : i(c)}" aria-label="${n[c]}" title="${n[c]}" aria-pressed="${c === v}"></button>`,
-      )
-      .join('')}</div>`;
-  },
+  col: (k: string, l: string, v: string, original = false) =>
+    swatches(k, l, v, {
+      ...(original && { [ORIGINAL]: 'Colores originales' }),
+      tinta: 'Tinta',
+      sangre: 'Sangre',
+      lapis: 'Lapislázuli',
+      oro: 'Oro',
+      verde: 'Verde',
+      sepia: 'Sepia',
+    }),
+  /** Colores de los elementos: which 0 da los primarios y 1 los secundarios. */
+  elem: (k: string, l: string, v: string, which: 0 | 1) =>
+    swatches(k, l, v, {
+      [DEL_SIMBOLO]: 'Los de su símbolo',
+      ...Object.fromEntries(ELEMENTOS.map((id) => [PALETA[id]![which], SYM[id]!.name])),
+      tinta: 'Tinta',
+    }),
 };
 const symIcon = (id: string) => `<img src="${SYM[id]!.img}" alt="">`;
 const circIcon = (k: string) => {
@@ -268,7 +276,7 @@ const circIcon = (k: string) => {
       inner: 'dragon',
       lw: 1.6,
     }),
-    (c) => (c === 'sangre' ? 'var(--acc)' : 'currentColor'),
+    (c) => `light-dark(${inkFor('blanco')(c)}, ${inkFor('noche')(c)})`,
   );
   return `<svg viewBox="${{ caligrafico: '-10 0 220 260', quebrado: '-14 -14 228 228' }[k] ?? '0 0 200 200'}" aria-hidden="true">${paths(o.layers)}</svg>`;
 };
@@ -397,8 +405,8 @@ const VIEWS: Record<Vista, () => string> = {
         F.chk('full', 'Elementos con sus colores', e.full) +
         F.range('w', 'Tamaño', Math.round(e.w), 80, 590) +
         F.range('lw', 'Grosor', e.lw, 0.4, 4, 0.1) +
-        F.col('color', 'Color principal', e.color) +
-        F.col('color2', 'Color secundario', e.color2);
+        F.elem('color', 'Color primario', e.color, 0) +
+        F.elem('color2', 'Color secundario', e.color2, 1);
     if (e.t === 'key')
       h +=
         F.sel('lang', 'Alfabeto', langs(e.lang)) +
@@ -554,12 +562,7 @@ $('panel').addEventListener('click', (ev) => {
     };
     return add(m[d['add']]!(), d['add'] !== 'key');
   }
-  if (d['circ'])
-    return add(
-      C(cx(340), 200, 340, d['circ'], {
-        color: d['circ'] === 'quebrado' ? 'sangre' : 'tinta',
-      }),
-    );
+  if (d['circ']) return add(C(cx(340), 200, 340, d['circ']));
   if (d['sym']) {
     return add(S(cx(80), cy, 80, d['sym']));
   }

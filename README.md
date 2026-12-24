@@ -41,7 +41,7 @@ Los textos se transcriben letra a letra; no se traducen a un vocabulario inventa
 ## Añadir un símbolo
 
 1. Guarda la imagen, con fondo transparente y recortada al dibujo, en `src/simbolos/<nombre>.webp` (unos 860 px de alto).
-2. Apúntala en `LISTA`, en `src/elementos.ts`, con su nombre y su tamaño.
+2. Apúntala en `LISTA`, en `src/elementos.ts`, con su nombre, su tamaño y sus dos colores principales (los usan los círculos).
 3. Si quieres que los círculos la usen al leer ciertas palabras, añade esas palabras en `LLAMADAS`, en `src/destino.ts`.
 
 ## Créditos y licencias

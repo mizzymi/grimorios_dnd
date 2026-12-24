@@ -2,7 +2,7 @@
 import { FIG, SYM, TAU, braid, cir, hash, place, poly, r2, ring, rng, sphere, star, tf } from './art';
 import { A_PINCEL, generado } from './circulos';
 import { destino } from './destino';
-import { ORIGINAL } from './elementos';
+import { DEL_SIMBOLO, ORIGINAL, PALETA } from './elementos';
 import { FALL, adv, alfabeto, around, glyph, moveLayer, mul, space, stamp, symH, symLayers } from './letras';
 import type { Caja, Capa, Dibujo, ElCirculo, ElClave, ElTexto, Elemento, Matriz, Punto, Tinta } from './tipos';
 
@@ -154,12 +154,14 @@ function column(e: ElTexto, lang: string, ink: Tinta): Dibujo {
 
 function circle(e: ElCirculo, ink: Tinta, read: boolean): Dibujo {
   const R0 = e.w / 2,
-    c = ink(e.color),
-    c2 = ink(e.color2 || e.color),
+    D = destino(e),
+    // Sin símbolo a la vista, los colores salen del que le toca por el texto
+    own = PALETA[D.center] ?? PALETA[D.node] ?? ['tinta', 'sangre'],
+    c = ink(e.color === DEL_SIMBOLO ? own[0] : e.color),
+    c2 = ink(e.color2 === DEL_SIMBOLO ? own[1] : e.color2),
     lang = legible(e.lang, read),
     lw = e.lw || 1.2;
-  const D = destino(e),
-    hand = D.style === 'clasico' && e.auto ? generado : A_PINCEL[D.style];
+  const hand = D.style === 'clasico' && e.auto ? generado : A_PINCEL[D.style];
   if (hand)
     return {
       layers: hand({ ...e, center: D.center, node: D.node }, D, R0, c, c2, lang, rng(D.seed), lw / 1.2).map((l) =>

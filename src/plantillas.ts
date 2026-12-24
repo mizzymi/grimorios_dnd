@@ -1,5 +1,5 @@
 // Elementos nuevos y páginas ya montadas.
-import { ORIGINAL } from './elementos';
+import { DEL_SIMBOLO, ORIGINAL } from './elementos';
 import type { ElCirculo, ElClave, ElSimbolo, ElTexto, Elemento, Grimorio, Pagina } from './tipos';
 
 export const uid = () => Math.random().toString(36).slice(2, 9);
@@ -73,8 +73,8 @@ export const C = (x: number, y: number, w: number, style: string, o: Partial<ElC
   fig: 'hexagrama',
   node: 'el-magma',
   center: 'el-fuego',
-  color: 'tinta',
-  color2: 'sangre',
+  color: DEL_SIMBOLO,
+  color2: DEL_SIMBOLO,
   lw: 1.2,
   seed: 0,
   rot: 0,
@@ -188,7 +188,7 @@ export const PAGES: Record<string, [nombre: string, crea: () => Pagina]> = {
 export const newPage = (k: string): Pagina => (PAGES[k] ?? PAGES['blanca']!)[1]();
 export const book = (title: string, pages: Pagina[]): Grimorio => ({
   id: uid() + uid(),
-  v: 1,
+  v: 2,
   title,
   pages,
   imgs: {},

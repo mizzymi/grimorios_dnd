@@ -21,9 +21,28 @@ const TINTAS: Record<'claro' | 'oscuro', Record<string, string>> = {
   claro: { tinta: '#1b120c', sangre: '#a21a10', lapis: '#1f3f8f', oro: '#96690f', verde: '#2c5a34', sepia: '#6d4521' },
   oscuro: { tinta: '#ece0c2', sangre: '#f0583f', lapis: '#86a8ff', oro: '#e5b94c', verde: '#86c48e', sepia: '#c79a68' },
 };
+const luminance = (c: number[]) => {
+  const [r, g, b] = c.map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)) as RGB;
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+/** Oscurece o aclara un color, sin cambiarle el tono, solo lo necesario para que se vea sobre el papel. */
+function readable(hex: string, paper: string): string {
+  const t = TIPOS[paper] ?? TIPOS['pergamino']!,
+    bg = luminance(t.a.map((v, i) => (v + t.b[i]!) / 2)),
+    dark = bg < 0.2,
+    min = dark ? 4.5 : 2;
+  const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  let out = c;
+  for (let k = 0; k <= 1; k += 0.04) {
+    out = c.map((v) => (dark ? v + (255 - v) * k : v * (1 - k)));
+    const l = luminance(out);
+    if ((Math.max(l, bg) + 0.05) / (Math.min(l, bg) + 0.05) >= min) break;
+  }
+  return '#' + out.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
+}
 export const inkFor = (paper: string): Tinta => {
   const t = paper === 'noche' ? TINTAS.oscuro : TINTAS.claro;
-  return (c) => (c === ORIGINAL ? c : (t[c] ?? (/^#[0-9a-f]{6}$/i.test(c) ? c : t['tinta']!)));
+  return (c) => (c === ORIGINAL ? c : (t[c] ?? (/^#[0-9a-f]{6}$/i.test(c) ? readable(c, paper) : t['tinta']!)));
 };
 const cache: Record<string, Promise<Fondo>> = {},
   W = 1000,
