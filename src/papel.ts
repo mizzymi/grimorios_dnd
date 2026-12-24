@@ -17,6 +17,18 @@ export const TIPOS: Record<string, { name: string; a: RGB; b: RGB; edge: RGB; bu
   blanco: { name: 'Blanco', a: [255, 255, 255], b: [255, 255, 255], edge: [255, 255, 255], burn: 0 },
   noche: { name: 'Pergamino negro', a: [38, 32, 42], b: [22, 18, 27], edge: [4, 3, 6], burn: 0.9 },
 };
+/** El cuero lleva su color en el propio nombre: «cuero:#5c1a27». */
+export const CUERO = 'cuero:';
+export const esPapel = (id: string) => Object.hasOwn(TIPOS, id) || /^cuero:#[0-9a-f]{6}$/i.test(id);
+const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as RGB;
+const tipo = (id: string): { a: RGB; b: RGB; edge: RGB; burn: number } => {
+  if (!id.startsWith(CUERO)) return TIPOS[id] ?? TIPOS['pergamino']!;
+  const c = rgb(id.slice(CUERO.length)),
+    f = (k: number, m = 0) => c.map((v) => Math.min(255, v * k + m)) as RGB;
+  return { a: f(1.12, 8), b: f(0.86), edge: f(0.35), burn: 0.7 };
+};
+/** Color plano que resume un papel. */
+export const tono = (id: string) => `rgb(${tipo(id).b.map(Math.round).join(' ')})`;
 const TINTAS: Record<'claro' | 'oscuro', Record<string, string>> = {
   claro: { tinta: '#1b120c', sangre: '#a21a10', lapis: '#1f3f8f', oro: '#96690f', verde: '#2c5a34', sepia: '#6d4521' },
   oscuro: { tinta: '#ece0c2', sangre: '#f0583f', lapis: '#86a8ff', oro: '#e5b94c', verde: '#86c48e', sepia: '#c79a68' },
@@ -26,13 +38,17 @@ const luminance = (c: number[]) => {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
 /** Oscurece o aclara un color, sin cambiarle el tono, solo lo necesario para que se vea sobre el papel. */
+const fondo = (paper: string) => {
+  const t = tipo(paper);
+  return luminance(t.a.map((v, i) => (v + t.b[i]!) / 2));
+};
+export const oscuro = (paper: string) => fondo(paper) < 0.2;
 function readable(hex: string, paper: string): string {
-  const t = TIPOS[paper] ?? TIPOS['pergamino']!,
-    bg = luminance(t.a.map((v, i) => (v + t.b[i]!) / 2)),
+  const bg = fondo(paper),
     dark = bg < 0.2,
     min = dark ? 4.5 : 2;
-  const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-  let out = c;
+  const c = rgb(hex);
+  let out: number[] = c;
   for (let k = 0; k <= 1; k += 0.04) {
     out = c.map((v) => (dark ? v + (255 - v) * k : v * (1 - k)));
     const l = luminance(out);
@@ -43,7 +59,7 @@ function readable(hex: string, paper: string): string {
 const DE_ELEMENTOS = new Set(Object.values(PALETA).flat());
 /** Los colores de los elementos se ajustan al papel; uno elegido a mano se respeta tal cual. */
 export const inkFor = (paper: string): Tinta => {
-  const t = paper === 'noche' ? TINTAS.oscuro : TINTAS.claro;
+  const t = oscuro(paper) ? TINTAS.oscuro : TINTAS.claro;
   return (c) =>
     c === ORIGINAL
       ? c
@@ -65,8 +81,27 @@ function noise(R: Azar, cells: number) {
   x.putImageData(d, 0, 0);
   return c;
 }
+/** Grano del cuero: bultitos con la luz arriba y la sombra abajo. */
+function grain(x: CanvasRenderingContext2D, R: Azar) {
+  x.lineWidth = 1.6;
+  for (let i = 0; i < 9000; i++) {
+    const a = R() * W,
+      b = R() * H,
+      r = 4 + R() * 6,
+      z = R() * 0.8;
+    x.strokeStyle = '#0000002e';
+    x.beginPath();
+    x.arc(a, b, r, z, z + 2.4);
+    x.stroke();
+    x.strokeStyle = '#ffffff12';
+    x.beginPath();
+    x.arc(a, b, r, z + 3.3, z + 5.2);
+    x.stroke();
+  }
+}
 async function make(id: string): Promise<Fondo> {
-  const t = TIPOS[id] ?? TIPOS['pergamino']!,
+  const t = tipo(id),
+    cuero = id.startsWith(CUERO),
     R = rng(hash(id) + 5),
     c = Object.assign(document.createElement('canvas'), { width: W, height: H }),
     x = c.getContext('2d', { willReadFrequently: true })!;
@@ -101,10 +136,11 @@ async function make(id: string): Promise<Fondo> {
         }
       }
     x.putImageData(im, 0, 0);
+    if (cuero) grain(x, R);
     x.globalCompositeOperation = id === 'noche' ? 'screen' : 'multiply'; // fibras y manchas
     x.strokeStyle = id === 'noche' ? '#1b1620' : '#d9bf90';
     x.lineWidth = 1;
-    for (let i = 0; i < 240; i++) {
+    for (let i = 0; i < (cuero ? 0 : 240); i++) {
       const a = R() * W,
         b = R() * H,
         l = 10 + R() * 40,

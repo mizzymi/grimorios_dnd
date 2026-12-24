@@ -477,58 +477,230 @@ input[type='range']::-moz-range-thumb {
   overflow: auto;
   display: grid;
   place-items: safe center;
-  padding: 22px;
+  padding: 24px 30px;
 }
 #load {
   color: var(--ink);
 }
-#page {
-  display: block;
-  /* El canto del libro: varias hojas debajo */
+/* El libro: dos lados que comparten el lomo y, al pasar página, una hoja que gira sobre él */
+#libro {
+  position: relative;
+  display: flex;
+  perspective: 4200px;
+  transition: translate 0.85s cubic-bezier(0.45, 0.05, 0.3, 1);
+}
+#libro[data-v='portada'] {
+  translate: -25%;
+}
+#libro[data-v='contra'] {
+  translate: 25%;
+}
+.lado {
+  position: relative;
+  flex: none;
+}
+.lado.nada {
+  visibility: hidden;
+}
+/* Tapa que asoma alrededor de las hojas */
+.lado::before {
+  content: '';
+  position: absolute;
+  inset: -9px -13px -12px 0;
+  border-radius: 0 9px 9px 0;
+  background: var(--tapa1);
   box-shadow:
-    2px 2px 0 #c9a868,
-    3px 3px 0 #7c5a2c,
-    5px 5px 0 #d8bb7c,
-    6px 6px 0 #7c5a2c,
-    8px 8px 0 #c9a868,
-    9px 9px 0 #5a3d1c,
-    0 22px 50px #1a030acc;
+    inset 0 0 0 1px #0006,
+    0 22px 46px #1a030acc;
+}
+.lado.izq::before {
+  inset: -9px 0 -12px -13px;
+  border-radius: 9px 0 0 9px;
+  background: var(--tapa0);
+}
+#libro[data-v='portada'] > .lado::before,
+#libro[data-v='contra'] > .lado::before {
+  inset: 3px -9px -9px 0;
+}
+#libro[data-v='contra'] > .lado::before {
+  inset: 3px 0 -9px -9px;
+}
+.hoja {
+  position: relative;
+  display: block;
   background: #e2cfa2;
+  box-shadow: var(--canto1);
   touch-action: pan-x pan-y pinch-zoom;
 }
-#page .el {
+.izq > .hoja,
+.girando.der .dorso > .hoja {
+  box-shadow: var(--canto0);
+}
+.tapa > .hoja {
+  border-radius: 0 7px 7px 0;
+}
+.izq.tapa > .hoja {
+  border-radius: 7px 0 0 7px;
+}
+/* La página en la que se trabaja */
+#libro[data-v='abierto'] > .activa > .hoja {
+  outline: 2px solid var(--acc);
+  outline-offset: -2px;
+}
+.hoja .el {
   cursor: move;
   touch-action: none;
 }
-#page .h {
+.hoja .h {
   touch-action: none;
 }
-#zoom {
+/* Sombra hacia el lomo; en las tapas, la bisagra */
+.pliegue {
   position: absolute;
-  right: 14px;
-  top: 14px;
-  display: flex;
-  flex-direction: column;
-  border: 1px solid var(--acc);
-  border-radius: 8px;
-  overflow: hidden;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, #2a0f06a6, #2a0f0642 4%, transparent 14%, #ffffff14 20%, transparent 32%);
 }
-#zoom button {
+.izq > .pliegue {
+  transform: scaleX(-1);
+}
+.tapa > .pliegue {
+  background: linear-gradient(90deg, #0007, #ffffff2e 1.5%, transparent 4%, #0006 6.5%, #ffffff24 7.5%, transparent 9%);
+}
+.nueva {
+  display: none;
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: min(80%, 220px);
+  height: 64px;
+  color: var(--tinta);
+  background: #fff3;
+  border: 2px dashed #7a5a30;
+}
+.nueva:hover {
+  background: #fff8;
+}
+.hueco > .nueva {
+  display: block;
+}
+.girando {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 50%;
+  width: 50%;
+  height: 100%;
+  transform-origin: 0 50%;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+.girando.izq {
+  left: 0;
+  transform-origin: 100% 50%;
+}
+.girando > .lado {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.girando > .lado::before {
+  display: none;
+}
+.girando > .lado > .hoja {
+  box-shadow: none;
+}
+.girando > .dorso {
+  transform: rotateY(180deg);
+}
+.sombra {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: linear-gradient(90deg, #1a060299, #1a060226 45%, #1a060266);
+}
+#stage.pasando {
+  overflow: visible;
+}
+/* Pico de la hoja: se levanta al acercarse y pasa la página */
+.pico {
+  position: absolute;
+  bottom: 0;
+  width: 34px;
+  height: 34px;
+  min-height: 0;
+  padding: 0;
   border: 0;
   border-radius: 0;
-  background: var(--bg);
-  min-width: 44px;
-  padding: 0 10px;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.pico.der {
+  right: 0;
+  background: linear-gradient(135deg, #fff2cc 0 46%, #7a5a30 49%, var(--desk) 52%);
+}
+.pico.izq {
+  left: 0;
+  background: linear-gradient(225deg, #fff2cc 0 46%, #7a5a30 49%, var(--desk) 52%);
+}
+.pico:hover {
+  opacity: 1;
+}
+#libro[data-v='portada'] > .pico.izq,
+#libro[data-v='contra'] > .pico.der {
+  display: none;
+}
+#zoom {
+  display: flex;
+  align-items: center;
+  border-left: 1px solid var(--line);
+}
+#zoom button {
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  min-width: 40px;
+  padding: 0 8px;
   font-size: 15px;
 }
-#strip {
+#zoom button:hover {
+  background: var(--soft);
+}
+#tira {
   position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
   background: #1e0a10d9;
+  border-top: 1px solid var(--acc);
+}
+#tira > button {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--acc);
+  width: 48px;
+  height: 100%;
+  padding: 0 12px;
+}
+#tira > button:not(:disabled):hover {
+  background: var(--soft);
+}
+#tira > button svg {
+  display: block;
+  width: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#strip {
   display: flex;
   gap: 14px;
   overflow-x: auto;
-  padding: 10px 16px;
-  border-top: 1px solid var(--acc);
+  padding: 10px 8px;
   align-items: center;
 }
 #strip button {
@@ -545,6 +717,10 @@ input[type='range']::-moz-range-thumb {
 #strip button[aria-current] {
   outline: 3px solid var(--acc);
   outline-offset: 2px;
+}
+/* Las dos páginas que se ven juntas van pegadas */
+#strip .par {
+  margin-right: -12px;
 }
 #strip svg {
   display: block;
@@ -593,11 +769,6 @@ dialog::backdrop {
     font-size: 32px;
   }
 }
-@media (min-width: 641px) and (max-width: 1050px) {
-  #zoom {
-    flex-direction: row;
-  }
-}
 @media (max-width: 640px) {
   header {
     padding: 6px 10px;
@@ -631,21 +802,28 @@ dialog::backdrop {
     border-top: 1px solid var(--acc);
   }
   #stage {
-    padding: 10px;
+    padding: 14px 18px;
   }
   #strip {
-    padding: 6px 10px;
+    padding: 6px 4px;
+  }
+  #tira > button {
+    width: 40px;
+    padding: 0 8px;
   }
   #strip button {
     height: 58px;
     width: 41px;
   }
-  #zoom {
-    right: 6px;
-    top: 6px;
+  #zoom button {
+    min-width: 36px;
+  }
+  #zfit {
+    display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  #libro,
   #toast,
   .syms button,
   .circ button,

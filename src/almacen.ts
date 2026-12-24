@@ -3,8 +3,8 @@ import { ALFABETOS } from './alfabetos';
 import { FIG, SYM } from './art';
 import { DEL_SIMBOLO } from './elementos';
 import './letras';
-import { TIPOS } from './papel';
-import { BORDERS, STYLES, book, page, uid } from './plantillas';
+import { esPapel } from './papel';
+import { BORDERS, STYLES, book, newBack, newCover, page, uid } from './plantillas';
 import type { Elemento, Grimorio } from './tipos';
 
 type Suelto = Record<string, unknown>;
@@ -41,7 +41,7 @@ export const store = {
     ),
 };
 
-/** Pone al día un grimorio guardado: quita los símbolos retirados y completa los círculos. */
+/** Pone al día un grimorio guardado: quita los símbolos retirados, completa los círculos y pone las tapas. */
 export function upgrade(g: Grimorio): Grimorio {
   for (const p of g.pages) {
     p.bcolor ??= 'marco';
@@ -62,7 +62,8 @@ export function upgrade(g: Grimorio): Grimorio {
       if (e.center !== 'letra' && !Object.hasOwn(SYM, e.center)) e.center = '';
     }
   }
-  g.v = 2;
+  if (g.v < 3) g.pages = [newCover(g.title || 'Grimorio'), ...g.pages, newBack()];
+  g.v = 3;
   return g;
 }
 
@@ -144,7 +145,7 @@ export function clean(raw: unknown): Grimorio {
             .map(fix)
             .filter((e) => e !== undefined),
           {
-            paper: of(TIPOS, p['paper'], 'pergamino'),
+            paper: typeof p['paper'] === 'string' && esPapel(p['paper']) ? p['paper'] : 'pergamino',
             border: of(BORDERS, p['border'], 'nada'),
             bcolor: col(p['bcolor'], 'marco'),
             bcolor2: col(p['bcolor2'], 'marco'),
@@ -154,7 +155,7 @@ export function clean(raw: unknown): Grimorio {
         ),
       ),
     ),
-    v: n(g['v'], 1, 1, 2),
+    v: n(g['v'], 1, 1, 3),
     imgs,
   };
 }

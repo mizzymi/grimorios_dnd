@@ -17,6 +17,7 @@ npm run build    # comprueba los tipos y genera dist/
 | Archivo             | Qué hace                                                         |
 | ------------------- | ---------------------------------------------------------------- |
 | `src/alinear.ts`    | Alinear, repartir y el imán de las guías                         |
+| `src/libro.ts`      | Portada, contraportada y qué dos páginas se ven juntas           |
 | `src/main.ts`       | Editor: panel, arrastre, historial y descargas                   |
 | `src/plantillas.ts` | Elementos nuevos y páginas ya montadas                           |
 | `src/render.ts`     | Convierte textos, círculos y marcos en trazados                  |

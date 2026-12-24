@@ -5,7 +5,7 @@
     <title>Taller de grimorios</title>
     <meta
       name="claude:search"
-      content="Editor para crear grimorios de fantasía: páginas de pergamino con textos en alfabeto dracónico, círculos mágicos, símbolos arcanos y marcos. Se colocan los elementos arrastrándolos sobre la página y el libro se descarga en PDF. Editor de libros de hechizos, spellbook maker, página de conjuros de rol."
+      content="Editor para crear grimorios de fantasía: páginas de pergamino con textos en alfabeto dracónico, círculos mágicos, símbolos arcanos y marcos. Se ve como un libro de cuero abierto por dos páginas, con portada y contraportada, y las hojas pasan con animación. Se colocan los elementos arrastrándolos sobre la página y el libro se descarga en PDF. Editor de libros de hechizos, spellbook maker, página de conjuros de rol."
     />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <link
@@ -39,11 +39,19 @@
       <section id="desk" aria-label="Mesa de trabajo">
         <div id="sello" aria-hidden="true"></div>
         <div id="stage"><p id="load">Preparando el pergamino…</p></div>
-        <div id="zoom">
-          <button id="zout" aria-label="Alejar">−</button><button id="zfit">Ajustar</button
-          ><button id="zin" aria-label="Acercar">+</button>
+        <div id="tira">
+          <button id="ant" aria-label="Pasar página hacia atrás" title="Pasar página hacia atrás">
+            <svg viewBox="0 0 24 24"><path d="M15 4L7 12L15 20" /></svg>
+          </button>
+          <nav id="strip" aria-label="Páginas del grimorio"></nav>
+          <button id="sig" aria-label="Pasar página" title="Pasar página">
+            <svg viewBox="0 0 24 24"><path d="M9 4L17 12L9 20" /></svg>
+          </button>
+          <div id="zoom">
+            <button id="zout" aria-label="Alejar">−</button><button id="zfit">Ajustar</button
+            ><button id="zin" aria-label="Acercar">+</button>
+          </div>
         </div>
-        <nav id="strip" aria-label="Páginas del grimorio"></nav>
       </section>
     </main>
     <div id="toast" role="status" aria-live="polite"></div>
@@ -62,7 +70,8 @@
             <option value="0.7071">A5</option>
           </select></label
         >
-        <label class="chk"><input type="checkbox" id="exp-bg" checked />Incluir el fondo de pergamino</label>
+        <label class="chk"><input type="checkbox" id="exp-tapas" checked />Incluir portada y contraportada</label>
+        <label class="chk"><input type="checkbox" id="exp-bg" checked />Incluir el fondo de pergamino y cuero</label>
         <label class="chk"><input type="checkbox" id="exp-key" />Añadir al final la clave del alfabeto</label>
         <p class="note">Sin fondo puedes imprimirlo sobre tu propio papel envejecido.</p>
         <div class="row">

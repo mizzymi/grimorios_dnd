@@ -168,7 +168,7 @@ export const PAGES: Record<string, [nombre: string, crea: () => Pagina]> = {
       }),
   ],
   portada: [
-    'Portada',
+    'Portadilla',
     () =>
       page(
         [
@@ -191,14 +191,41 @@ export const PAGES: Record<string, [nombre: string, crea: () => Pagina]> = {
   ],
   blanca: ['En blanco', () => page()],
 };
+const TAPA = { paper: 'cuero:#5c1a27', border: 'esquinas', bcolor: 'oro', bcolor2: 'oro' };
+const ORO = { color: 'oro', capColor: 'oro' };
+export const newCover = (title: string): Pagina =>
+  page(
+    [
+      T(60, 96, 475, title.length > 16 ? 50 : 66, 'gotica', title, { align: 'center', wob: 0, lh: 1.05, ...ORO }),
+      C(117, 262, 361, 'clasico', {
+        outer: title,
+        inner: 'solo el que sabe leer puede abrir',
+        color: 'oro',
+        color2: 'oro',
+        full: 0,
+      }),
+      T(80, 680, 435, 24, 'pluma', 'Propiedad de un mago', { align: 'center', ...ORO }),
+    ],
+    TAPA,
+  );
+export const newBack = (): Pagina =>
+  page(
+    [
+      S(257, 270, 80, 'el-fuego', { color: 'oro' }),
+      T(90, 560, 415, 20, 'tallado', 'Aquí acaba el saber y empieza el fuego', { align: 'center', lh: 1.7, ...ORO }),
+    ],
+    TAPA,
+  );
 export const newPage = (k: string): Pagina => (PAGES[k] ?? PAGES['blanca']!)[1]();
 export const book = (title: string, pages: Pagina[]): Grimorio => ({
   id: uid() + uid(),
-  v: 2,
+  v: 3,
   title,
   pages,
   imgs: {},
   at: Date.now(),
 });
+/** Un grimorio con sus dos tapas alrededor de las páginas. */
+export const bound = (title: string, inside: Pagina[]) => book(title, [newCover(title), ...inside, newBack()]);
 export const sample = () =>
-  book('Libro de las escamas', [newPage('conjuro'), newPage('circulo'), newPage('sello'), newPage('clave')]);
+  bound('Libro de las escamas', [newPage('conjuro'), newPage('circulo'), newPage('sello'), newPage('clave')]);
