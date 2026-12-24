@@ -15,9 +15,12 @@
   </head>
   <body>
     <header>
-      <h1>Taller de grimorios</h1>
+      <h1><button id="menu" title="Volver al menú">Taller de grimorios</button></h1>
       <input id="titulo" aria-label="Título del grimorio" maxlength="80" />
       <div class="acts">
+        <button id="menu2" aria-label="Menú" title="Volver al menú">
+          <svg viewBox="0 0 24 24"><path d="M4 11L12 4L20 11M6 10V20H18V10" /></svg>
+        </button>
         <button id="undo" aria-label="Deshacer" title="Deshacer">
           <svg viewBox="0 0 24 24"><path d="M9 5L4 10L9 15M4 10H14A5.5 5.5 0 0 1 14 21H9" /></svg>
         </button>
@@ -54,6 +57,15 @@
         </div>
       </section>
     </main>
+    <section id="inicio" aria-label="Menú de inicio" hidden></section>
+    <dialog id="idiomas" aria-labelledby="idi-t">
+      <div class="cab">
+        <h2 id="idi-t">Elige el idioma</h2>
+        <input id="idi-q" type="search" placeholder="Buscar: elfo, demonio, gnomo…" aria-label="Buscar idioma" />
+        <button id="idi-x">Cerrar</button>
+      </div>
+      <div id="idi-l"></div>
+    </dialog>
     <div id="toast" role="status" aria-live="polite"></div>
     <dialog id="exp" aria-labelledby="exp-t">
       <form method="dialog">

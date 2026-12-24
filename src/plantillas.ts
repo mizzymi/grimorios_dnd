@@ -1,5 +1,6 @@
 // Elementos nuevos y páginas ya montadas.
 import { DEL_SIMBOLO, ORIGINAL } from './elementos';
+import { alfabeto, variante } from './letras';
 import type { ElCirculo, ElClave, ElSimbolo, ElTexto, Elemento, Grimorio, Pagina } from './tipos';
 
 export const uid = () => Math.random().toString(36).slice(2, 9);
@@ -105,6 +106,7 @@ export const keyEl = (x: number, y: number, w: number, lang: string): ElClave =>
   color2: 'sangre',
   rot: 0,
 });
+const TITULO_CLAVE = 'Alfabeto dracónico';
 export const PAGES: Record<string, [nombre: string, crea: () => Pagina]> = {
   conjuro: [
     'Conjuro',
@@ -183,49 +185,67 @@ export const PAGES: Record<string, [nombre: string, crea: () => Pagina]> = {
   ],
   clave: [
     'Clave del alfabeto',
-    () =>
-      page([
-        T(80, 70, 435, 38, 'gotica', 'Alfabeto dracónico', { align: 'center', wob: 0 }),
-        keyEl(87, 140, 420, 'pluma'),
-      ]),
+    () => page([T(80, 70, 435, 38, 'gotica', TITULO_CLAVE, { align: 'center', wob: 0 }), keyEl(87, 140, 420, 'pluma')]),
   ],
   blanca: ['En blanco', () => page()],
 };
-const TAPA = { paper: 'cuero:#5c1a27', border: 'esquinas', bcolor: 'oro', bcolor2: 'oro' };
+export const GRANATE = 'cuero:#5c1a27';
+const TAPA = { border: 'esquinas', bcolor: 'oro', bcolor2: 'oro' };
 const ORO = { color: 'oro', capColor: 'oro' };
-export const newCover = (title: string): Pagina =>
-  page(
-    [
-      T(60, 96, 475, title.length > 16 ? 50 : 66, 'gotica', title, { align: 'center', wob: 0, lh: 1.05, ...ORO }),
-      C(117, 262, 361, 'clasico', {
-        outer: title,
-        inner: 'solo el que sabe leer puede abrir',
-        color: 'oro',
-        color2: 'oro',
-        full: 0,
-      }),
-      T(80, 680, 435, 24, 'pluma', 'Propiedad de un mago', { align: 'center', ...ORO }),
-    ],
-    TAPA,
+export const newCover = (title: string, lang = 'pluma', paper = GRANATE): Pagina =>
+  vestir(
+    page(
+      [
+        T(60, 96, 475, title.length > 16 ? 50 : 66, 'gotica', title, { align: 'center', wob: 0, lh: 1.05, ...ORO }),
+        C(117, 262, 361, 'clasico', {
+          outer: title,
+          inner: 'solo el que sabe leer puede abrir',
+          color: 'oro',
+          color2: 'oro',
+          full: 0,
+        }),
+        T(80, 680, 435, 24, 'pluma', 'Propiedad de un mago', { align: 'center', ...ORO }),
+      ],
+      { ...TAPA, paper },
+    ),
+    lang,
   );
-export const newBack = (): Pagina =>
-  page(
-    [
-      S(257, 270, 80, 'el-fuego', { color: 'oro' }),
-      T(90, 560, 415, 20, 'tallado', 'Aquí acaba el saber y empieza el fuego', { align: 'center', lh: 1.7, ...ORO }),
-    ],
-    TAPA,
+export const newBack = (lang = 'pluma', paper = GRANATE): Pagina =>
+  vestir(
+    page(
+      [
+        S(257, 270, 80, 'el-fuego', { color: 'oro' }),
+        T(90, 560, 415, 20, 'tallado', 'Aquí acaba el saber y empieza el fuego', { align: 'center', lh: 1.7, ...ORO }),
+      ],
+      { ...TAPA, paper },
+    ),
+    lang,
   );
-export const newPage = (k: string): Pagina => (PAGES[k] ?? PAGES['blanca']!)[1]();
+/** Pasa a otro idioma una plantilla escrita en dracónico: «pluma» es el alfabeto principal y «tallado», el segundo. */
+function vestir(p: Pagina, lang: string): Pagina {
+  const de = (l: string) => (l === 'pluma' ? lang : l === 'tallado' ? variante(lang) : l);
+  p.blang = de(p.blang);
+  for (const e of p.els) {
+    if ('lang' in e) e.lang = de(e.lang);
+    if (e.t === 'text' && e.text === TITULO_CLAVE) e.text = `Alfabeto ${alfabeto(lang).group.toLowerCase()}`;
+  }
+  return p;
+}
+export const newPage = (k: string, lang = 'pluma'): Pagina => vestir((PAGES[k] ?? PAGES['blanca']!)[1](), lang);
 export const book = (title: string, pages: Pagina[]): Grimorio => ({
   id: uid() + uid(),
   v: 3,
   title,
+  lang: 'pluma',
+  pag: 1,
   pages,
   imgs: {},
   at: Date.now(),
 });
 /** Un grimorio con sus dos tapas alrededor de las páginas. */
-export const bound = (title: string, inside: Pagina[]) => book(title, [newCover(title), ...inside, newBack()]);
+export const bound = (title: string, inside: Pagina[], lang = 'pluma', paper = GRANATE): Grimorio => ({
+  ...book(title, [newCover(title, lang, paper), ...inside, newBack(lang, paper)]),
+  lang,
+});
 export const sample = () =>
   bound('Libro de las escamas', [newPage('conjuro'), newPage('circulo'), newPage('sello'), newPage('clave')]);

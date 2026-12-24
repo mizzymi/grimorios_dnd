@@ -7,6 +7,9 @@ import type { Alfabeto, Capa, Letra, Matriz, Simbolo } from './tipos';
 /** Alfabeto de imprenta: se usa cuando falta un signo y para leer en español. */
 export const FALL = 'libro';
 export const alfabeto = (id: string): Alfabeto => ALFABETOS[id] ?? ALFABETOS[FALL]!;
+/** Otro alfabeto del mismo idioma, si lo hay; si no, el mismo. */
+export const variante = (id: string) =>
+  Object.keys(ALFABETOS).find((k) => k !== id && alfabeto(k).group === alfabeto(id).group) ?? id;
 const simbolo = (id: string): Simbolo => SYM[id] ?? SYM[ELEMENTOS[0]!]!;
 
 const TILDE = 'M-90 0C-70 -70 -30 -70 0 -35C30 0 70 0 90 -70L70 -80C50 -40 30 -45 0 -75C-35 -110 -85 -90 -110 -10Z';

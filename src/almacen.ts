@@ -62,6 +62,8 @@ export function upgrade(g: Grimorio): Grimorio {
       if (e.center !== 'letra' && !Object.hasOwn(SYM, e.center)) e.center = '';
     }
   }
+  g.lang ??= 'pluma';
+  g.pag ??= 1;
   if (g.v < 3) g.pages = [newCover(g.title || 'Grimorio'), ...g.pages, newBack()];
   g.v = 3;
   return g;
@@ -156,6 +158,7 @@ export function clean(raw: unknown): Grimorio {
       ),
     ),
     v: n(g['v'], 1, 1, 3),
+    lang: of(ALFABETOS, g['lang'], 'pluma'),
     imgs,
   };
 }

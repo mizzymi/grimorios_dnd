@@ -132,6 +132,10 @@ export interface Grimorio {
   /** Versión del formato; upgrade() pone al día las anteriores. */
   v: number;
   title: string;
+  /** Alfabeto con el que se escribe lo nuevo. */
+  lang: string;
+  /** Página en la que se dejó. */
+  pag: number;
   pages: Pagina[];
   imgs: Record<string, string>;
   at: number;

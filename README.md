@@ -36,7 +36,7 @@ npm run build    # comprueba los tipos y genera dist/
 1. Crea `src/alfabetos/<idioma>.json` con el tipo `Alfabeto` de `src/tipos.ts`. Cada letra es `[ancho, trazado]` en milésimas del tamaño, con la `y` hacia abajo, la línea base en 0 y solo órdenes `M L Q C Z` absolutas.
 2. Pon `"magic": true` y apúntalo en `src/alfabetos/index.ts`.
 
-Con eso ya aparece en todos los menús de alfabeto.
+Con eso ya aparece en el selector. En `HABLANTES`, en el mismo archivo, se dice quién lo habla.
 
 Los textos se transcriben letra a letra; no se traducen a un vocabulario inventado.
 
@@ -48,7 +48,9 @@ Los textos se transcriben letra a letra; no se traducen a un vocabulario inventa
 
 ## Créditos y licencias
 
-- Dracónico a pluma: tipografía Iokharic de [Pixel Sagas](http://www.pixelsagas.com) (Neale Davidson). Uso personal y no comercial; un uso comercial necesita su licencia.
+- Dracónico a pluma (Iokharic), élfico (Rellanic y Espruar), enano (Davek y Dethek), gnomo (Qijomi), mediano (Reanaarian), orco (Kargi), goblin (Mara's Eye), abisal (Barazhad), celestial (Celestial), silvano (Olde Espruar), primordial (Mage Script), infracomún (High Drowic), habla profunda (Ophidian) y común de los Reinos (Thorass): tipografías de [Pixel Sagas](http://www.pixelsagas.com) (Neale Davidson). Uso personal y no comercial; un uso comercial necesita su licencia.
+- Infernal: Tenka Digi. Uso personal y no comercial.
+- Gigante: Ny Stormning, de Cannot Into Space Fonts. SIL Open Font License.
 - Dracónico tallado: vectorizado de la tabla de referencia del proyecto. Las cifras son de Iokharic.
 - Dibujos de los elementos: aportados por mizzymi.
 - Caveat, Pirata One e IM Fell English: SIL Open Font License.
