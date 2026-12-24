@@ -235,7 +235,7 @@ const symOpts = (v: string) => {
 };
 const swatches = (k: string, l: string, v: string, n: Record<string, string>) => {
   const i = inkFor(P().paper);
-  return `<h3>${l}</h3><div class="cols">${Object.entries(n)
+  return `<h3>${l}</h3><div class="cols${Object.keys(n).length > 20 ? ' many' : ''}">${Object.entries(n)
     .map(
       ([c, name]) =>
         `<button data-col="${k}" data-v="${c}" style="--c:${c === ORIGINAL || c === DEL_SIMBOLO ? 'conic-gradient(#c8432b,#e2a13a,#7f9a4b,#3f8f88,#6a62a8,#c8432b)' : i(c)}" aria-label="${name}" title="${name}" aria-pressed="${c === v}"></button>`,
@@ -258,6 +258,11 @@ const F = {
       oro: 'Oro',
       verde: 'Verde',
       sepia: 'Sepia',
+      ...Object.fromEntries(
+        ([0, 1] as const).flatMap((i) =>
+          ELEMENTOS.map((id) => [PALETA[id]![i], `${SYM[id]!.name}, ${i ? 'secundario' : 'primario'}`]),
+        ),
+      ),
     }),
   /** Colores de los elementos: which 0 da los primarios y 1 los secundarios. */
   elem: (k: string, l: string, v: string, which: 0 | 1) =>
@@ -351,12 +356,13 @@ const VIEWS: Record<Vista, () => string> = {
         `<label>Escribe en español<textarea id="f-text" data-k="text">${esc(e.text)}</textarea></label>` +
         F.sel('lang', 'Alfabeto', langs(e.lang)) +
         F.range('size', 'Tamaño', e.size, 8, 110) +
-        F.col('color', 'Color', e.color) +
+        F.col('color', 'Color de la letra', e.color) +
         F.sel(
           'cap',
           'Iniciales grandes',
           opts({ 0: 'Ninguna', 1: 'Solo la primera', 2: 'En cada párrafo' }, e.cap || 0),
         ) +
+        (e.cap ? F.col('capColor', 'Color de la inicial', e.capColor) : '') +
         (e.vert
           ? ''
           : F.sel('align', 'Alineación', opts({ left: 'Izquierda', center: 'Centro', right: 'Derecha' }, e.align))) +
@@ -543,7 +549,7 @@ $('panel').addEventListener('change', (ev) => {
   const k = (ev.target as HTMLElement).dataset['k'];
   if (!k) return;
   commit();
-  if (['style', 'auto', 'vert', 'sym', 'p.border', 'p.paper'].includes(k)) panel();
+  if (['style', 'auto', 'vert', 'sym', 'cap', 'p.border', 'p.paper'].includes(k)) panel();
 });
 $('panel').addEventListener('click', (ev) => {
   const b = (ev.target as Element).closest('button');

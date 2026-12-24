@@ -46,6 +46,7 @@ export function upgrade(g: Grimorio): Grimorio {
   for (const p of g.pages) {
     p.els = p.els.filter((e) => e.t !== 'sym' || Object.hasOwn(SYM, e.sym));
     for (const e of p.els) {
+      if (e.t === 'text') e.capColor ??= 'sangre';
       if (e.t !== 'circle') continue;
       if (g.v < 2) Object.assign(e, { color: DEL_SIMBOLO, color2: DEL_SIMBOLO });
       if (e.auto === undefined) Object.assign(e, { auto: 1, seed: 0 });
@@ -90,6 +91,7 @@ export function clean(raw: unknown): Grimorio {
         lh: n(e['lh'], 1.35, 0.8, 4),
         align: of({ left: 1, center: 1, right: 1 }, e['align'], 'left'),
         cap: n(e['cap'], 0, 0, 2),
+        capColor: col(e['capColor'], 'sangre'),
         ul: +!!e['ul'],
         wob: +!!e['wob'],
         tr: +!!e['tr'],

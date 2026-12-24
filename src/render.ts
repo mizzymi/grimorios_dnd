@@ -107,7 +107,7 @@ function text(e: ElTexto, ink: Tinta, read: boolean): Dibujo {
     y += lh;
   }
   const layers: Capa[] = [{ d, fill: ink(e.color) }];
-  if (cap) layers.push({ d: cap, fill: ink('sangre') });
+  if (cap) layers.push({ d: cap, fill: ink(e.capColor) });
   if (ul) layers.push({ d: ul, stroke: ink('sangre'), lw: Math.max(0.8, e.size * 0.05) });
   if (e.tr && !read && alfabeto(e.lang).magic) {
     const t = text(
@@ -148,7 +148,7 @@ function column(e: ElTexto, lang: string, ink: Tinta): Dibujo {
     max = Math.max(max, y);
   });
   const layers: Capa[] = [{ d, fill: ink(e.color) }];
-  if (cap) layers.push({ d: cap, fill: ink('sangre') });
+  if (cap) layers.push({ d: cap, fill: ink(e.capColor) });
   return { layers, w: e.w, h: Math.max(max, e.size) };
 }
 

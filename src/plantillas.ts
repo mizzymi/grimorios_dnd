@@ -40,6 +40,7 @@ export const T = (
   lh: 1.35,
   rot: 0,
   cap: 0,
+  capColor: 'sangre',
   ul: 0,
   tr: 0,
   vert: 0,

@@ -70,6 +70,8 @@ export interface ElTexto extends Base {
   align: string;
   /** 0 sin iniciales grandes, 1 solo la primera, 2 en cada párrafo. */
   cap: number;
+  /** Color de las iniciales grandes. */
+  capColor: string;
   ul: Marca;
   wob: Marca;
   tr: Marca;

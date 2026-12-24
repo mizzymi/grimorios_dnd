@@ -301,6 +301,10 @@ input[type='range'] {
   outline: 3px solid var(--acc);
   outline-offset: 1px;
 }
+.cols.many button {
+  width: 34px;
+  min-height: 34px;
+}
 .lay {
   display: grid;
   gap: 4px;
