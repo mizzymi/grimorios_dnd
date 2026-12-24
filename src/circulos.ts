@@ -6,10 +6,10 @@ import { ORIGINAL } from './elementos';
 import { adv, around, glyph, mul, stamp } from './letras';
 import type { Azar, Capa, ElCirculo, Punto } from './tipos';
 
-const rad = (g: number) => (g * Math.PI) / 180;
-const pol = (r: number, a: number): Punto => [r * Math.cos(a), r * Math.sin(a)];
+export const rad = (g: number) => (g * Math.PI) / 180;
+export const pol = (r: number, a: number): Punto => [r * Math.cos(a), r * Math.sin(a)];
 // Pincelada: polígono que sigue los puntos con el grosor w(t) y algo de aspereza.
-const brush = (pts: Punto[], w: (t: number) => number, R: Azar, rough = 0) => {
+export const brush = (pts: Punto[], w: (t: number) => number, R: Azar, rough = 0) => {
   const A: Punto[] = [],
     B: Punto[] = [],
     n = pts.length - 1;
@@ -28,7 +28,7 @@ const brush = (pts: Punto[], w: (t: number) => number, R: Azar, rough = 0) => {
   });
   return poly(A.concat(B.reverse()));
 };
-const seg = (a: Punto, b: Punto, n = 12, bend = 0): Punto[] =>
+export const seg = (a: Punto, b: Punto, n = 12, bend = 0): Punto[] =>
   Array.from({ length: n + 1 }, (_, i): Punto => {
     const t = i / n,
       q = bend * Math.sin(Math.PI * t),
@@ -36,22 +36,22 @@ const seg = (a: Punto, b: Punto, n = 12, bend = 0): Punto[] =>
       dy = b[1] - a[1];
     return [a[0] + dx * t - dy * q, a[1] + dy * t + dx * q];
   });
-const arcP = (r: number, a0: number, a1: number) => {
+export const arcP = (r: number, a0: number, a1: number) => {
   const n = Math.max(6, Math.ceil(Math.abs(a1 - a0) * 16));
   return Array.from({ length: n + 1 }, (_, i) => pol(r, a0 + ((a1 - a0) * i) / n));
 };
-const taper =
+export const taper =
   (w: number, a = 0.15) =>
   (t: number) =>
     w * Math.min(1, t / a, (1 - t) / a) ** 0.7 + w * 0.08;
-const spike = (w: number) => (t: number) => w * (1 - t) + w * 0.05;
+export const spike = (w: number) => (t: number) => w * (1 - t) + w * 0.05;
 // Va sacando letras del texto, en bucle.
-const stream = (s: string) => {
+export const stream = (s: string) => {
   const c = [...s.replace(/\s+/g, ' ').trim()];
   let i = 0;
   return (): string => (c.length ? (i % (c.length + 1) === c.length ? (i++, ' ') : c[i++ % (c.length + 1)]!) : ' ');
 };
-const arcText = (next: () => string, lang: string, r: number, a0: number, a1: number, size: number) => {
+export const arcText = (next: () => string, lang: string, r: number, a0: number, a1: number, size: number) => {
   const k = size / 1000,
     row: [string, number, number][] = [];
   let t = 0;
@@ -75,11 +75,11 @@ const arcText = (next: () => string, lang: string, r: number, a0: number, a1: nu
   });
   return o;
 };
-const letter = (lang: string, c: string, x: number, y: number, size: number, rot = 0) => {
+export const letter = (lang: string, c: string, x: number, y: number, size: number, rot = 0) => {
   const g = glyph(lang, c);
   return g ? tf(g.d, mul(place(x, y, size / 1000, rot), [1, 0, 0, 1, -g.w / 2, 280])) : '';
 };
-const center = (e: ElCirculo, lang: string, size: number, col: string, tall = 1.7): Capa[] => {
+export const center = (e: ElCirculo, lang: string, size: number, col: string, tall = 1.7): Capa[] => {
   if (e.center === 'letra') {
     const c = [...(e.outer || 'a').trim()][0] || 'a';
     return [{ d: letter(lang, c, 0, 0, size * 2), fill: col }];
@@ -88,9 +88,9 @@ const center = (e: ElCirculo, lang: string, size: number, col: string, tall = 1.
   return stamp(e.center, 0, 0, size, e.full ? ORIGINAL : col, tall);
 };
 
-const int = (R: Azar, a: number, b: number) => a + Math.floor(R() * (b - a + 1));
-const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
-const pick = <X>(R: Azar, l: readonly X[]): X => l[Math.floor(R() * l.length)]!;
+export const int = (R: Azar, a: number, b: number) => a + Math.floor(R() * (b - a + 1));
+export const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+export const pick = <X>(R: Azar, l: readonly X[]): X => l[Math.floor(R() * l.length)]!;
 /** Puntas según las letras y salto {n/k} que deja sitio en el centro. */
 const figure = (D: Destino, R: Azar, min = 3, max = 12) => {
   const n = min + (D.letters % (max - min + 1)),
@@ -232,7 +232,7 @@ export function generado(
     ...centre,
   ];
 }
-const arcBand = (a: number, b: number, t0: number, t1: number) =>
+export const arcBand = (a: number, b: number, t0: number, t1: number) =>
   poly(arcP(a, t0, t1).concat(arcP(b, t0, t1).reverse()));
 
 function caligrafico(
@@ -531,5 +531,5 @@ function quebrado(
   return [{ d: ink, fill: c }, { d: red, fill: c2 }, ...S, ...center(e, lang, R0 * 0.2, c, 3)];
 }
 
-type Trazador = typeof caligrafico;
+export type Trazador = typeof caligrafico;
 export const A_PINCEL: Partial<Record<string, Trazador>> = { caligrafico, sangriento, quebrado };

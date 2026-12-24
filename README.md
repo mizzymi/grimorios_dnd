@@ -14,23 +14,24 @@ npm run build    # comprueba los tipos y genera dist/
 
 ## Cómo está organizado
 
-| Archivo             | Qué hace                                                         |
-| ------------------- | ---------------------------------------------------------------- |
-| `src/alinear.ts`    | Alinear, repartir y el imán de las guías                         |
-| `src/libro.ts`      | Portada, contraportada y qué dos páginas se ven juntas           |
-| `src/nube.ts`       | Copia de los libros en la cuenta, solo dentro de claude.ai       |
-| `src/main.ts`       | Editor: panel, arrastre, historial y descargas                   |
-| `src/plantillas.ts` | Elementos nuevos y páginas ya montadas                           |
-| `src/render.ts`     | Convierte textos, círculos y marcos en trazados                  |
-| `src/circulos.ts`   | Círculos generados: clásico, caligráfico, sangriento y quebrado  |
-| `src/destino.ts`    | Lo que el texto de un círculo decide: semilla, símbolos y estilo |
-| `src/art.ts`        | Geometría y figuras                                              |
-| `src/elementos.ts`  | Los símbolos (los 13 elementos) y su versión a una tinta         |
-| `src/simbolos/`     | Una imagen `.webp` por símbolo                                   |
-| `src/papel.ts`      | Fondos de papel y tintas                                         |
-| `src/pdf.ts`        | Escritor de PDF vectorial                                        |
-| `src/almacen.ts`    | Guardado en el navegador y copias                                |
-| `src/alfabetos/`    | Un `.json` por alfabeto                                          |
+| Archivo                 | Qué hace                                                         |
+| ----------------------- | ---------------------------------------------------------------- |
+| `src/alinear.ts`        | Alinear, repartir y el imán de las guías                         |
+| `src/libro.ts`          | Portada, contraportada y qué dos páginas se ven juntas           |
+| `src/nube.ts`           | Copia de los libros en la cuenta, solo dentro de claude.ai       |
+| `src/main.ts`           | Editor: panel, arrastre, historial y descargas                   |
+| `src/plantillas.ts`     | Elementos nuevos y páginas ya montadas                           |
+| `src/render.ts`         | Convierte textos, círculos y marcos en trazados                  |
+| `src/circulos.ts`       | Círculos generados: clásico, caligráfico, sangriento y quebrado  |
+| `src/circulosIdioma.ts` | La forma de círculo propia de cada idioma                        |
+| `src/destino.ts`        | Lo que el texto de un círculo decide: semilla, símbolos y estilo |
+| `src/art.ts`            | Geometría y figuras                                              |
+| `src/elementos.ts`      | Los símbolos (los 13 elementos) y su versión a una tinta         |
+| `src/simbolos/`         | Una imagen `.webp` por símbolo                                   |
+| `src/papel.ts`          | Fondos de papel y tintas                                         |
+| `src/pdf.ts`            | Escritor de PDF vectorial                                        |
+| `src/almacen.ts`        | Guardado en el navegador y copias                                |
+| `src/alfabetos/`        | Un `.json` por alfabeto                                          |
 
 ## Añadir un idioma
 
@@ -38,6 +39,8 @@ npm run build    # comprueba los tipos y genera dist/
 2. Pon `"magic": true` y apúntalo en `src/alfabetos/index.ts`.
 
 Con eso ya aparece en el selector. En `HABLANTES`, en el mismo archivo, se dice quién lo habla.
+
+Para darle su propio círculo mágico, añade una función en `src/circulosIdioma.ts` y apúntala en `POR_IDIOMA`; si no, usa las formas del dracónico (clásico, caligráfico, sangriento o quebrado, según el texto).
 
 Los textos se transcriben letra a letra; no se traducen a un vocabulario inventado.
 

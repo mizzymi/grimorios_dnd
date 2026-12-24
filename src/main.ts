@@ -474,7 +474,7 @@ const circIcon = (k: string) => {
     }),
     (c) => `light-dark(${inkFor('blanco')(c)}, ${inkFor('noche')(c)})`,
   );
-  return `<svg viewBox="${{ caligrafico: '-10 0 220 260', quebrado: '-14 -14 228 228' }[k] ?? '0 0 200 200'}" aria-hidden="true">${paths(o.layers)}</svg>`;
+  return `<svg viewBox="${{ texto: '-12 -12 224 224', caligrafico: '-10 0 220 260', quebrado: '-14 -14 228 228' }[k] ?? '0 0 200 200'}" aria-hidden="true">${paths(o.layers)}</svg>`;
 };
 const icons: Record<string, string> = {};
 /** Cada botón de escritura enseña un trozo de lo que añade. */
@@ -606,12 +606,11 @@ const VIEWS: Record<Vista, () => string> = {
   ]
     .map(([k, n]) => `<button data-add="${k}">${muestra(k!)}${n}</button>`)
     .join('')}</div>
-      <h2>Círculos mágicos</h2><div class="circ">${Object.entries(STYLES)
+      <h2>Círculos mágicos</h2><div class="circ propio"><button data-circ="texto">${(icons['texto' + G.lang] ??= circIcon('texto'))}Círculo ${esc(alfabeto(G.lang).group.toLowerCase())}</button></div><p class="note">Cada idioma tiene su propia forma, y lo que escribas en el círculo cambia los detalles.</p>
+      <h2>Otras formas de círculo</h2><div class="circ">${Object.entries(STYLES)
         .filter(([k]) => k !== 'texto')
         .map(([k, n]) => `<button data-circ="${k}">${(icons[k + G.lang] ??= circIcon(k))}${n}</button>`)
-        .join(
-          '',
-        )}</div><button data-circ="texto" style="width:100%;margin-top:8px">Que el texto elija el estilo</button><p class="note">El dibujo nace de lo que escribas en el círculo.</p>
+        .join('')}</div>
       <h2>Símbolos</h2><input id="buscar" type="search" placeholder="Buscar: fuego, rayo, sombra…" aria-label="Buscar símbolo" value="${esc(q)}"><div id="symgrid">${symGrid()}</div>
       <h2>Tus dibujos</h2><button data-act="img">Subir una imagen</button><p class="note">Los dibujos con fondo blanco se funden con el pergamino.</p>`,
   edit: () => {
@@ -683,10 +682,10 @@ const VIEWS: Record<Vista, () => string> = {
         (e.style === 'clasico' && !e.auto
           ? F.sel('fig', 'Figura', opts(Object.fromEntries(Object.entries(FIG).map(([k, f]) => [k, f[0]])), e.fig))
           : '') +
-        (!e.auto && (e.style === 'clasico' || e.style === 'quebrado')
+        (!e.auto && ['texto', 'clasico', 'quebrado'].includes(e.style)
           ? F.sel(
               'node',
-              e.style === 'clasico' ? 'Símbolo en las puntas' : 'Símbolo en los sectores',
+              e.style === 'clasico' ? 'Símbolo en las puntas' : 'Símbolo alrededor',
               opts({ '': 'Ninguno' }, e.node) + symOpts(e.node),
             )
           : '') +
@@ -1564,6 +1563,8 @@ function pickLang(k: string) {
   if (!e || !('lang' in e)) return;
   chooseLang(e.lang, e.t === 'text' ? e.text : e.t === 'circle' ? e.outer : 'abcd', usados(), e.t !== 'key', (l) => {
     e.lang = l;
+    // Al cambiar de idioma el círculo toma la forma del nuevo
+    if (e.t === 'circle') e.style = 'texto';
     touch(e);
     commit();
     panel();

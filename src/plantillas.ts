@@ -6,7 +6,7 @@ import type { ElCirculo, ElClave, ElSimbolo, ElTexto, Elemento, Grimorio, Pagina
 export const uid = () => Math.random().toString(36).slice(2, 9);
 
 export const STYLES: Record<string, string> = {
-  texto: 'Lo elige el texto',
+  texto: 'El de su idioma',
   clasico: 'Clásico',
   caligrafico: 'Caligráfico',
   sangriento: 'Sangriento',
@@ -227,6 +227,8 @@ function vestir(p: Pagina, lang: string): Pagina {
   p.blang = de(p.blang);
   for (const e of p.els) {
     if ('lang' in e) e.lang = de(e.lang);
+    // Fuera del dracónico, el círculo de la plantilla toma la forma del idioma
+    if (e.t === 'circle' && alfabeto(e.lang).group !== alfabeto('pluma').group) e.style = 'texto';
     if (e.t === 'text' && e.text === TITULO_CLAVE) e.text = `Alfabeto ${alfabeto(lang).group.toLowerCase()}`;
   }
   return p;

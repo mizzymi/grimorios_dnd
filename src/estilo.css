@@ -344,6 +344,12 @@ input[type='range']::-moz-range-thumb {
 .circ svg {
   overflow: visible;
 }
+.circ.propio {
+  grid-template-columns: 1fr;
+}
+.circ.propio svg {
+  height: 190px;
+}
 .esc svg {
   height: 54px;
 }

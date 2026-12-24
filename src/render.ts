@@ -1,6 +1,7 @@
 // Convierte los elementos de una página en capas de trazado. Lo usan la pantalla y el PDF.
 import { FIG, SYM, TAU, braid, cir, hash, place, poly, r2, ring, rng, sphere, star, tf } from './art';
 import { A_PINCEL, generado } from './circulos';
+import { POR_IDIOMA } from './circulosIdioma';
 import { destino } from './destino';
 import { DEL_SIMBOLO, ORIGINAL, PALETA } from './elementos';
 import { FALL, adv, alfabeto, around, glyph, moveLayer, mul, space, stamp, symH, symLayers } from './letras';
@@ -171,7 +172,12 @@ function circle(e: ElCirculo, ink: Tinta, read: boolean): Dibujo {
     c2 = ink(e.color2 === DEL_SIMBOLO ? own[1] : e.color2),
     lang = legible(e.lang, read),
     lw = e.lw || 1.2;
-  const hand = D.style === 'clasico' && e.auto ? generado : A_PINCEL[D.style];
+  const hand =
+    D.style === 'idioma'
+      ? POR_IDIOMA[alfabeto(e.lang).group]
+      : D.style === 'clasico' && e.auto
+        ? generado
+        : A_PINCEL[D.style];
   if (hand)
     return {
       layers: hand({ ...e, center: D.center, node: D.node }, D, R0, c, c2, lang, rng(D.seed), lw / 1.2).map((l) =>

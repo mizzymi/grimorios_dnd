@@ -2,6 +2,8 @@
 // El mismo texto da siempre el mismo círculo; mayúsculas, tildes y espacios de más no cuentan.
 import { hash, rng } from './art';
 import { ELEMENTOS, idElemento } from './elementos';
+import { POR_IDIOMA } from './circulosIdioma';
+import { alfabeto } from './letras';
 import type { ElCirculo } from './tipos';
 
 export interface Destino {
@@ -59,7 +61,8 @@ export function destino(e: ElCirculo): Destino {
     R = rng(seed ^ 0x5bd1e995),
     pick = (l: string[]) => l[Math.floor(R() * l.length)]!;
   const style = pick(PINCELES),
-    real = e.style === 'texto' ? style : e.style,
+    propio = Object.hasOwn(POR_IDIOMA, alfabeto(e.lang).group) ? 'idioma' : style,
+    real = e.style === 'texto' ? propio : e.style,
     a = R() > 0.5 && real !== 'clasico' ? 'letra' : pick(ELEMENTOS),
     b = pick(ELEMENTOS);
   const called = [...new Set(words.map(llama).filter((s) => s !== undefined))];
