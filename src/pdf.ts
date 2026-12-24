@@ -1,5 +1,6 @@
 // Escritor de PDF mínimo: trazados vectoriales, imágenes y opacidad. Sin dependencias.
 import { parse } from './art';
+import { claveImagen, type Pixeles } from './elementos';
 import type { Capa, Matriz } from './tipos';
 
 type Bytes = Uint8Array<ArrayBuffer>;
@@ -17,6 +18,8 @@ export interface PaginaPDF {
   items: { m: Matriz; layers: Capa[]; img: ImagenPDF | null }[];
 }
 interface Opciones {
+  /** Píxeles de los símbolos con imagen que usan las capas, por claveImagen. */
+  symbols: Map<string, Pixeles>;
   title: string;
   width: number;
   height: number;
@@ -24,7 +27,7 @@ interface Opciones {
   pages: PaginaPDF[];
 }
 
-export async function makePDF({ title, width, height, scale, pages }: Opciones): Promise<Blob> {
+export async function makePDF({ symbols, title, width, height, scale, pages }: Opciones): Promise<Blob> {
   const enc = new TextEncoder(),
     parts: Bytes[] = [],
     off = [0];
@@ -109,6 +112,43 @@ export async function makePDF({ title, width, height, scale, pages }: Opciones):
     }
     return imgs.get(key)!;
   };
+  // Dibujos en color: JPEG para el color y la transparencia aparte, que ocupa mucho menos.
+  const photoObj = async (key: string, { data, w, h }: Pixeles): Promise<number> => {
+    if (!imgs.has(key)) {
+      const c = Object.assign(document.createElement('canvas'), { width: w, height: h }),
+        a = new Uint8Array(w * h),
+        flat = new ImageData(w, h),
+        mean = [0, 0, 0];
+      let sum = 0;
+      for (let i = 0; i < a.length; i++) {
+        a[i] = data[i * 4 + 3]!;
+        if (a[i]! > 128) {
+          sum++;
+          for (const k of [0, 1, 2]) mean[k]! += data[i * 4 + k]!;
+        }
+      }
+      for (let i = 0; i < a.length; i++) {
+        for (const k of [0, 1, 2]) flat.data[i * 4 + k] = a[i]! > 8 ? data[i * 4 + k]! : mean[k]! / (sum || 1);
+        flat.data[i * 4 + 3] = 255;
+      }
+      c.getContext('2d')!.putImageData(flat, 0, 0);
+      const jpg = new Uint8Array(
+        await (
+          await new Promise<Blob>((ok, no) =>
+            c.toBlob((b) => (b ? ok(b) : no(new Error('Sin memoria para el símbolo'))), 'image/jpeg', 0.92),
+          )
+        ).arrayBuffer(),
+      );
+      const m = ref(),
+        id = ref(),
+        [ad, af] = await deflate(a),
+        base = `/Type/XObject/Subtype/Image/Width ${w}/Height ${h}/BitsPerComponent 8`;
+      obj(m, `<<${base}/ColorSpace/DeviceGray${af}>>`, ad);
+      obj(id, `<<${base}/ColorSpace/DeviceRGB/SMask ${m} 0 R/Filter/DCTDecode>>`, jpg);
+      imgs.set(key, id);
+    }
+    return imgs.get(key)!;
+  };
   const rgbaObj = async ({ key, data, w, h }: ImagenPDF): Promise<number> => {
     if (!imgs.has(key)) {
       const c = new Uint8Array(w * h * 3),
@@ -149,6 +189,15 @@ export async function makePDF({ title, width, height, scale, pages }: Opciones):
         draw(await rgbaObj(it.img), it.img.dw, it.img.dh);
       }
       for (const l of it.layers) {
+        if (l.img) {
+          const key = claveImagen(l.img),
+            px = symbols.get(key);
+          if (px) {
+            s += `q ${l.img.m.map((v) => String(Math.round(v * 1e5) / 1e5)).join(' ')} cm `;
+            draw(await photoObj(key, px), l.img.w, l.img.h);
+            s += 'Q\n';
+          }
+        }
         if (!l.d) continue;
         if (l.fill) s += rgb(l.fill) + ' rg\n' + ops(l.d) + 'f\n';
         if (l.stroke) s += rgb(l.stroke) + ' RG ' + n(l.lw ?? 1) + ' w\n' + ops(l.d) + 'S\n';

@@ -1,5 +1,6 @@
 // Fondos de página generados en el navegador (sin imágenes externas).
 import { hash, rng } from './art';
+import { ORIGINAL } from './elementos';
 import type { Azar, Tinta } from './tipos';
 
 type RGB = [number, number, number];
@@ -22,7 +23,7 @@ const TINTAS: Record<'claro' | 'oscuro', Record<string, string>> = {
 };
 export const inkFor = (paper: string): Tinta => {
   const t = paper === 'noche' ? TINTAS.oscuro : TINTAS.claro;
-  return (c) => t[c] ?? (/^#[0-9a-f]{6}$/i.test(c) ? c : t['tinta']!);
+  return (c) => (c === ORIGINAL ? c : (t[c] ?? (/^#[0-9a-f]{6}$/i.test(c) ? c : t['tinta']!)));
 };
 const cache: Record<string, Promise<Fondo>> = {},
   W = 1000,

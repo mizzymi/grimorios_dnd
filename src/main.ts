@@ -2,6 +2,7 @@ import './estilo.css';
 import { ALFABETOS } from './alfabetos';
 import { clean, store } from './almacen';
 import { FIG, SYM } from './art';
+import { ORIGINAL, claveImagen, getPixels, imageUrl, type Pixeles } from './elementos';
 import { alfabeto } from './letras';
 import { TIPOS, getPaper, inkFor, type Fondo } from './papel';
 import { makePDF, type ImagenPDF, type PaginaPDF } from './pdf';
@@ -64,12 +65,19 @@ addEventListener('pagehide', () => {
 });
 
 /* ---------- Dibujo ---------- */
+// Cuando termina de prepararse un símbolo a una tinta, se repinta.
+const refresh = () => {
+  draw();
+  strip();
+};
 const paths = (ls: Capa[]) =>
   ls
     .map((l) =>
-      l.d
-        ? `<path d="${l.d}" fill="${l.fill || 'none'}"${l.stroke ? ` stroke="${l.stroke}" stroke-width="${l.lw}" stroke-linecap="round" stroke-linejoin="round"` : ''}/>`
-        : '',
+      l.img
+        ? `<image href="${imageUrl(l.img, refresh)}" width="${l.img.w}" height="${l.img.h}" transform="matrix(${l.img.m.join(' ')})"/>`
+        : l.d
+          ? `<path d="${l.d}" fill="${l.fill || 'none'}"${l.stroke ? ` stroke="${l.stroke}" stroke-width="${l.lw}" stroke-linecap="round" stroke-linejoin="round"` : ''}/>`
+          : '',
     )
     .join('');
 const P = () => G.pages[cur]!,
@@ -220,7 +228,8 @@ const langs = (v: string) => {
 };
 const symOpts = (v: string) => {
   const g: Grupos = {};
-  for (const [k, s] of Object.entries(SYM)) if (s.w === 100) (g[s.group] ??= {})[k] = s.name;
+  for (const [k, s] of Object.entries(SYM))
+    if (!s.old || k === v) (g[s.old ? 'De versiones anteriores' : s.group] ??= {})[k] = s.name;
   return Object.entries(g)
     .map(([n, o]) => `<optgroup label="${esc(n)}">${opts(o, v)}</optgroup>`)
     .join('');
@@ -232,9 +241,10 @@ const F = {
   txt: (k: string, l: string, v: string) => `<label>${l}<input id="f-${k}" data-k="${k}" value="${esc(v)}"></label>`,
   chk: (k: string, l: string, v: number) =>
     `<label class="chk"><input type="checkbox" id="f-${k}" data-k="${k}"${v ? ' checked' : ''}>${l}</label>`,
-  col: (k: string, l: string, v: string) => {
+  col: (k: string, l: string, v: string, original = false) => {
     const i = inkFor(P().paper),
       n: Record<string, string> = {
+        ...(original && { [ORIGINAL]: 'Colores originales' }),
         tinta: 'Tinta',
         sangre: 'Sangre',
         lapis: 'Lapislázuli',
@@ -245,13 +255,14 @@ const F = {
     return `<h3>${l}</h3><div class="cols">${Object.keys(n)
       .map(
         (c) =>
-          `<button data-col="${k}" data-v="${c}" style="--c:${i(c)}" aria-label="${n[c]}" title="${n[c]}" aria-pressed="${c === v}"></button>`,
+          `<button data-col="${k}" data-v="${c}" style="--c:${c === ORIGINAL ? 'conic-gradient(#c8432b,#e2a13a,#7f9a4b,#3f8f88,#6a62a8,#c8432b)' : i(c)}" aria-label="${n[c]}" title="${n[c]}" aria-pressed="${c === v}"></button>`,
       )
       .join('')}</div>`;
   },
 };
 const symIcon = (id: string) => {
   const s = SYM[id]!;
+  if (s.img) return `<img src="${s.img}" alt="">`;
   return `<svg viewBox="-4 ${(s.h - s.w) / 2 - 4} ${s.w + 8} ${s.w + 8}" aria-hidden="true"><path d="${s.s || 'M0 0'}" fill="none" stroke="currentColor" stroke-width="${s.w / 24}" stroke-linecap="round" stroke-linejoin="round"/>${s.f ? `<path d="${s.f}" fill="currentColor"/>` : ''}</svg>`;
 };
 const circIcon = (k: string) => {
@@ -260,7 +271,6 @@ const circIcon = (k: string) => {
       id: 'icono',
       outer: 'fuego y ceniza',
       inner: 'dragon',
-      center: k === 'clasico' ? 'dragon' : 'letra',
       lw: 1.6,
     }),
     (c) => (c === 'sangre' ? 'var(--acc)' : 'currentColor'),
@@ -276,12 +286,13 @@ const symGrid = () => {
         .replace(/[\u0300-\u036f]/g, '')
         .toLowerCase(),
     f = n(q);
-  for (const [k, s] of Object.entries(SYM)) if (n(s.name + ' ' + s.group).includes(f)) (g[s.group] ??= []).push(k);
+  for (const [k, s] of Object.entries(SYM))
+    if (!s.old && n(s.name + ' ' + s.group).includes(f)) (g[s.group] ??= []).push(k);
   return (
     Object.entries(g)
       .map(
         ([t, ks]) =>
-          `<h3>${t}</h3><div class="syms">${ks.map((k) => `<button data-sym="${k}" title="${SYM[k]!.name}" aria-label="${SYM[k]!.name}">${symIcon(k)}</button>`).join('')}</div>`,
+          `<h3>${t}</h3><div class="syms">${ks.map((k) => `<button data-sym="${k}" title="${SYM[k]!.name}" aria-label="${SYM[k]!.name}">${symIcon(k)}<span>${SYM[k]!.name}</span></button>`).join('')}</div>`,
       )
       .join('') || '<p class="note">Ningún símbolo con ese nombre.</p>'
   );
@@ -319,7 +330,7 @@ const VIEWS: Record<Vista, () => string> = {
         .join(
           '',
         )}</div><button data-circ="texto" style="width:100%;margin-top:8px">Que el texto elija el estilo</button><p class="note">El dibujo nace de lo que escribas en el círculo.</p>
-      <h2>Símbolos</h2><input id="buscar" type="search" placeholder="Buscar: luna, fuego, espada…" aria-label="Buscar símbolo" value="${esc(q)}"><div id="symgrid">${symGrid()}</div>
+      <h2>Símbolos</h2><input id="buscar" type="search" placeholder="Buscar: fuego, rayo, sombra…" aria-label="Buscar símbolo" value="${esc(q)}"><div id="symgrid">${symGrid()}</div>
       <h2>Tus dibujos</h2><button data-act="img">Subir una imagen</button><p class="note">Los dibujos con fondo blanco se funden con el pergamino.</p>`,
   edit: () => {
     const e = E();
@@ -356,10 +367,10 @@ const VIEWS: Record<Vista, () => string> = {
             F.chk('wob', 'Pulso de escribano', e.wob));
     if (e.t === 'sym')
       h +=
-        F.sel('sym', 'Símbolo', opts(Object.fromEntries(Object.entries(SYM).map(([k, s]) => [k, s.name])), e.sym)) +
-        F.range('w', 'Tamaño', Math.round(e.w), 12, 560) +
-        F.range('lw', 'Grosor', e.lw, 0.5, 8, 0.1) +
-        F.col('color', 'Color', e.color);
+        F.sel('sym', 'Símbolo', symOpts(e.sym)) +
+        F.range('w', 'Tamaño', Math.round(e.w), 12, SYM[e.sym]!.img ? 290 : 560) +
+        (SYM[e.sym]!.img ? '' : F.range('lw', 'Grosor', e.lw, 0.5, 8, 0.1)) +
+        F.col('color', 'Color', e.color, !!SYM[e.sym]!.img);
     if (e.t === 'circle')
       h +=
         F.sel('style', 'Estilo', opts(STYLES, e.style)) +
@@ -367,7 +378,7 @@ const VIEWS: Record<Vista, () => string> = {
         F.txt('inner', 'Texto interior', e.inner) +
         F.chk('auto', 'El texto decide el dibujo', e.auto) +
         (e.auto
-          ? '<p class="note">Cada texto da un círculo distinto, y el mismo texto da siempre el mismo. Palabras como fuego, luna o dragón ponen su símbolo.</p>'
+          ? '<p class="note">Cada texto da un círculo distinto, y el mismo texto da siempre el mismo. Palabras como fuego, tormenta o sombra ponen su elemento.</p>'
           : '') +
         (e.auto || e.style !== 'clasico'
           ? '<button data-act="seed" style="width:100%;margin-bottom:12px">Otra versión con el mismo texto</button>'
@@ -390,6 +401,7 @@ const VIEWS: Record<Vista, () => string> = {
               'Centro',
               opts({ '': 'Vacío', letra: 'Primera letra del texto' }, e.center) + symOpts(e.center),
             )) +
+        F.chk('full', 'Elementos con sus colores', e.full) +
         F.range('w', 'Tamaño', Math.round(e.w), 80, 590) +
         F.range('lw', 'Grosor', e.lw, 0.4, 4, 0.1) +
         F.col('color', 'Color principal', e.color) +
@@ -423,7 +435,7 @@ const VIEWS: Record<Vista, () => string> = {
     );
   },
   books: () =>
-    `<h2>Tus grimorios</h2><div id="list"></div><button data-act="new" style="width:100%">Empezar un grimorio nuevo</button><h2>Copias</h2><div class="two"><button data-act="exp">Guardar copia</button><button data-act="imp">Abrir copia</button></div><p class="note">Los grimorios se guardan solos en este navegador. Guarda una copia para llevarlos a otro dispositivo.</p><h2>Créditos</h2><p class="note">Dracónico a pluma: tipografía Iokharic de Pixel Sagas (Neale Davidson), para uso personal no comercial. Letras legibles: Caveat, Pirata One e IM Fell English. Proyecto de aficionados, sin relación con Wizards of the Coast.</p>`,
+    `<h2>Tus grimorios</h2><div id="list"></div><button data-act="new" style="width:100%">Empezar un grimorio nuevo</button><button data-act="demo" style="width:100%;margin-top:6px">Abrir el libro de ejemplo</button><h2>Copias</h2><div class="two"><button data-act="exp">Guardar copia</button><button data-act="imp">Abrir copia</button></div><p class="note">Los grimorios se guardan solos en este navegador. Guarda una copia para llevarlos a otro dispositivo.</p><h2>Créditos</h2><p class="note">Dracónico a pluma: tipografía Iokharic de Pixel Sagas (Neale Davidson), para uso personal no comercial. Letras legibles: Caveat, Pirata One e IM Fell English. Proyecto de aficionados, sin relación con Wizards of the Coast.</p>`,
 };
 function panel(t?: Vista): void {
   if (t) tab = t;
@@ -463,9 +475,10 @@ async function list() {
 }
 function open(g: Grimorio) {
   G = g;
-  // Los círculos de la primera versión no tenían esta opción.
+  // Los círculos de versiones anteriores no tenían estas opciones.
   for (const e of G.pages.flatMap((p) => p.els))
-    if (e.t === 'circle' && e.auto === undefined) Object.assign(e, { auto: 1, seed: 0 });
+    if (e.t === 'circle' && e.full === undefined)
+      Object.assign(e, { full: 1 }, e.auto === undefined && { auto: 1, seed: 0 });
   cur = 0;
   sel = null;
   undo = [];
@@ -533,7 +546,7 @@ $('panel').addEventListener('change', (ev) => {
   const k = (ev.target as HTMLElement).dataset['k'];
   if (!k) return;
   commit();
-  if (['style', 'auto', 'vert', 'p.border', 'p.paper'].includes(k)) panel();
+  if (['style', 'auto', 'vert', 'sym', 'p.border', 'p.paper'].includes(k)) panel();
 });
 $('panel').addEventListener('click', (ev) => {
   const b = (ev.target as Element).closest('button');
@@ -559,8 +572,7 @@ $('panel').addEventListener('click', (ev) => {
       }),
     );
   if (d['sym']) {
-    const w = SYM[d['sym']]!.w > 100 ? 200 : 90;
-    return add(S(cx(w), cy, w, d['sym']));
+    return add(S(cx(80), cy, 80, d['sym']));
   }
   if (d['col']) {
     const e = E();
@@ -647,6 +659,12 @@ function act(a: string): void {
     G.pages.splice(cur, 1);
     G.pages.splice(j, 0, p);
     go(j);
+  } else if (a === 'demo') {
+    void flush().then(() => {
+      open(sample());
+      panel();
+    });
+    return;
   } else if (a === 'new') {
     void flush().then(() => {
       open(blankBook());
@@ -923,7 +941,8 @@ async function pix(e: ElImagen): Promise<ImagenPDF> {
   return { ...pixels[e.src]!, dw: e.w, dh: e.h, mul: !!e.mul };
 }
 async function build(pages: Pagina[], scale: number, bg: boolean) {
-  const out: PaginaPDF[] = [];
+  const out: PaginaPDF[] = [],
+    symbols = new Map<string, Pixeles>();
   for (const p of pages) {
     const b = bg && p.paper !== 'blanco' ? await getPaper(p.paper) : null,
       ink = inkFor(bg ? p.paper : 'blanco'),
@@ -932,11 +951,12 @@ async function build(pages: Pagina[], scale: number, bg: boolean) {
       ];
     for (const e of p.els) {
       const o = el(e, ink, false);
+      for (const l of o.layers) if (l.img) symbols.set(claveImagen(l.img), await getPixels(l.img));
       items.push({ m: matrix(e, o.h), layers: o.layers, img: e.t === 'img' && G.imgs[e.src] ? await pix(e) : null });
     }
     out.push({ bg: b, items });
   }
-  return makePDF({ title: G.title || 'Grimorio', width: W, height: H, scale, pages: out });
+  return makePDF({ symbols, title: G.title || 'Grimorio', width: W, height: H, scale, pages: out });
 }
 $('pdf').onclick = () => dlg.showModal();
 $('exp-go').onclick = async () => {

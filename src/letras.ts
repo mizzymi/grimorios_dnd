@@ -1,12 +1,14 @@
 // Acceso a las letras y a los símbolos, ya como trazados.
+import './antiguos';
 import { ALFABETOS } from './alfabetos';
 import { SYM, TAU, place, poly, tf } from './art';
+import { ELEMENTOS, ORIGINAL } from './elementos';
 import type { Alfabeto, Capa, Letra, Matriz, Simbolo } from './tipos';
 
 /** Alfabeto de imprenta: se usa cuando falta un signo y para leer en español. */
 export const FALL = 'libro';
 export const alfabeto = (id: string): Alfabeto => ALFABETOS[id] ?? ALFABETOS[FALL]!;
-const simbolo = (id: string): Simbolo => SYM[id] ?? SYM['estrella']!;
+const simbolo = (id: string): Simbolo => SYM[id] ?? SYM[ELEMENTOS[0]!]!;
 
 const TILDE = 'M-90 0C-70 -70 -30 -70 0 -35C30 0 70 0 90 -70L70 -80C50 -40 30 -45 0 -75C-35 -110 -85 -90 -110 -10Z';
 
@@ -38,8 +40,10 @@ export function symLayers(id: string, x: number, y: number, w: number, ink: stri
     k = w / s.w,
     m: Matriz = [k, 0, 0, k, x, y],
     o: Capa[] = [];
-  if (s.s) o.push({ d: tf(s.s, m), stroke: ink, lw });
-  if (s.f) o.push({ d: tf(s.f, m), fill: ink });
+  if (s.img) return [{ d: '', img: { sym: SYM[id] ? id : ELEMENTOS[0]!, tint: ink, w: 100, h: s.h, m } }];
+  const c = ink === ORIGINAL ? '#1b120c' : ink;
+  if (s.s) o.push({ d: tf(s.s, m), stroke: c, lw });
+  if (s.f) o.push({ d: tf(s.f, m), fill: c });
   return o;
 }
 export const symH = (id: string, w: number) => {
@@ -87,3 +91,16 @@ function around2(s: string[], lang: string, r: number, size: number, n: number) 
   }
   return o;
 }
+
+/** Símbolo centrado en un punto. Los que son altos se ajustan a `tall` veces el hueco. */
+export function stamp(id: string, x: number, y: number, s: number, ink: string, lw: number, tall = 1.5): Capa[] {
+  const ratio = symH(id, 1),
+    w = ratio > 1.5 ? (s * tall) / ratio : s;
+  return symLayers(id, x - w / 2, y - symH(id, w) / 2, w, ink, lw);
+}
+/** Mueve una capa, sea trazado o imagen. */
+export const moveLayer = (l: Capa, m: Matriz): Capa => ({
+  ...l,
+  d: tf(l.d, m),
+  ...(l.img && { img: { ...l.img, m: mul(m, l.img.m) } }),
+});

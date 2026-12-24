@@ -252,12 +252,17 @@ input[type='range'] {
 }
 .syms {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(68px, 1fr));
   gap: 6px;
 }
 .syms button {
-  padding: 7px;
-  height: 52px;
+  padding: 8px 0 6px;
+  font-size: 13px;
+}
+.syms img {
+  display: block;
+  height: 104px;
+  margin: 0 auto 4px;
 }
 .syms svg,
 .circ svg {

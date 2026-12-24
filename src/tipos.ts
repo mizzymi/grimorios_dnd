@@ -21,6 +21,10 @@ export interface Alfabeto {
   g: Record<string, [ancho: number, trazado: string]>;
 }
 export interface Simbolo {
+  /** Dibujo en color. Sin él, el símbolo son los trazados s (línea) y f (relleno). */
+  img?: string;
+  /** Retirado: se dibuja si un grimorio lo usa, pero no se ofrece. */
+  old?: boolean;
   name: string;
   group: string;
   s: string;
@@ -28,7 +32,16 @@ export interface Simbolo {
   w: number;
   h: number;
 }
+/** Símbolo dibujado como imagen; tint es un color #rrggbb u «original». */
+export interface CapaImagen {
+  sym: string;
+  tint: string;
+  w: number;
+  h: number;
+  m: Matriz;
+}
 export interface Capa {
+  img?: CapaImagen;
   d: string;
   fill?: string;
   stroke?: string;
@@ -75,6 +88,8 @@ export interface ElCirculo extends Base {
   t: 'circle';
   /** El texto decide la figura, los anillos y los símbolos. */
   auto: Marca;
+  /** Los símbolos conservan sus colores en vez de ir a una tinta. */
+  full: Marca;
   style: string;
   outer: string;
   inner: string;

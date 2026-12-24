@@ -2,7 +2,8 @@
 import { FIG, SYM, braid, cir, hash, place, poly, r2, ring, rng, sphere, star, tf } from './art';
 import { A_PINCEL, generado } from './circulos';
 import { destino } from './destino';
-import { FALL, adv, alfabeto, around, glyph, mul, space, symH, symLayers } from './letras';
+import { ORIGINAL } from './elementos';
+import { FALL, adv, alfabeto, around, glyph, moveLayer, mul, space, stamp, symH, symLayers } from './letras';
 import type { Caja, Capa, Dibujo, ElCirculo, ElClave, ElTexto, Elemento, Matriz, Punto, Tinta } from './tipos';
 
 /** Tamaño de página en puntos (A4). */
@@ -109,7 +110,7 @@ function text(e: ElTexto, ink: Tinta, read: boolean): Dibujo {
       ink,
       false,
     );
-    layers.push(...t.layers.map((l) => ({ ...l, d: tf(l.d, [1, 0, 0, 1, 0, y]) })));
+    layers.push(...t.layers.map((l) => moveLayer(l, [1, 0, 0, 1, 0, y])));
     y += t.h;
   }
   return { layers, w: e.w, h: Math.max(y, lh) };
@@ -156,10 +157,9 @@ function circle(e: ElCirculo, ink: Tinta, read: boolean): Dibujo {
     hand = D.style === 'clasico' && e.auto ? generado : A_PINCEL[D.style];
   if (hand)
     return {
-      layers: hand({ ...e, center: D.center, node: D.node }, D, R0, c, c2, lang, rng(D.seed), lw / 1.2).map((l) => ({
-        ...l,
-        d: tf(l.d, [1, 0, 0, 1, R0, R0]),
-      })),
+      layers: hand({ ...e, center: D.center, node: D.node }, D, R0, c, c2, lang, rng(D.seed), lw / 1.2).map((l) =>
+        moveLayer(l, [1, 0, 0, 1, R0, R0]),
+      ),
       w: e.w,
       h: e.w,
     };
@@ -210,20 +210,16 @@ function circle(e: ElCirculo, ink: Tinta, read: boolean): Dibujo {
   if (fig) L.push({ d: fig, stroke: c2, lw: lw * 1.1 });
   if (fill) L.push({ d: fill, fill: c });
   for (const [x, y] of nodes) {
-    const s = nr * 1.15,
-      h = symH(e.node, s);
-    L.push(...symLayers(e.node, x - s / 2, y - h / 2, s, c, lw * 0.8));
+    L.push(...stamp(e.node, x, y, nr * 1.15, e.full ? ORIGINAL : c, lw * 0.8));
   }
   if (e.fig !== 'esfera' && e.center === 'letra') {
     const g = glyph(lang, [...(e.outer || 'a').trim()][0] ?? 'a');
     if (g) L.push({ d: tf(g.d, mul(place(0, 0, (r * 1.7) / 1000), [1, 0, 0, 1, -g.w / 2, 280])), fill: c2 });
   }
   if (e.fig !== 'esfera' && SYM[e.center]) {
-    const s = r * 1.15,
-      h = symH(e.center, s);
-    L.push(...symLayers(e.center, -s / 2, -h / 2, s, c2, lw * 1.2));
+    L.push(...stamp(e.center, 0, 0, r * 1.15, e.full ? ORIGINAL : c2, lw * 1.2, 1.6));
   }
-  return { layers: L.map((l) => ({ ...l, d: tf(l.d, [1, 0, 0, 1, R0, R0]) })), w: e.w, h: e.w };
+  return { layers: L.map((l) => moveLayer(l, [1, 0, 0, 1, R0, R0])), w: e.w, h: e.w };
 }
 
 // Tabla del alfabeto con su equivalencia.

@@ -1,6 +1,7 @@
 // Guardado en este navegador y lectura segura de copias.
 import { ALFABETOS } from './alfabetos';
 import { FIG, SYM } from './art';
+import './letras';
 import { TIPOS } from './papel';
 import { BORDERS, STYLES, book, page, uid } from './plantillas';
 import type { Elemento, Grimorio } from './tipos';
@@ -46,7 +47,7 @@ export function clean(raw: unknown): Grimorio {
     s = (v: unknown, m = 4000) => String(v ?? '').slice(0, m),
     of = (o: object, v: unknown, d: string) => (typeof v === 'string' && Object.hasOwn(o, v) ? v : d);
   const col = (v: unknown, d = 'tinta') =>
-      typeof v === 'string' && /^(tinta|sangre|lapis|oro|verde|sepia|#[0-9a-f]{6})$/i.test(v) ? v : d,
+      typeof v === 'string' && /^(tinta|sangre|lapis|oro|verde|sepia|original|#[0-9a-f]{6})$/i.test(v) ? v : d,
     imgs: Record<string, string> = {};
   if (!g || !Array.isArray(g['pages']) || !g['pages'].length) throw new Error('No es un grimorio');
   for (const [k, v] of Object.entries(g['imgs'] || {}))
@@ -76,12 +77,13 @@ export function clean(raw: unknown): Grimorio {
         tr: +!!e['tr'],
         vert: +!!e['vert'],
       };
-    if (e['t'] === 'sym') return { ...b, t: 'sym', sym: of(SYM, e['sym'], 'estrella'), lw: n(e['lw'], 2, 0.2, 12) };
+    if (e['t'] === 'sym') return { ...b, t: 'sym', sym: of(SYM, e['sym'], 'el-fuego'), lw: n(e['lw'], 2, 0.2, 12) };
     if (e['t'] === 'circle')
       return {
         ...b,
         t: 'circle',
         auto: e['auto'] === undefined ? 1 : +!!e['auto'],
+        full: e['full'] === undefined ? 1 : +!!e['full'],
         style: of(STYLES, e['style'], 'clasico'),
         outer: s(e['outer'], 400),
         inner: s(e['inner'], 400),

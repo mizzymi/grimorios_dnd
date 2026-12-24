@@ -2,7 +2,8 @@
 // Cada estilo devuelve capas centradas en 0,0 para un radio R0.
 import { SYM, TAU, cir, place, poly, r2, ring, star, tf } from './art';
 import type { Destino } from './destino';
-import { adv, around, glyph, mul, symH, symLayers } from './letras';
+import { ORIGINAL } from './elementos';
+import { adv, around, glyph, mul, stamp } from './letras';
 import type { Azar, Capa, ElCirculo, Punto } from './tipos';
 
 const rad = (g: number) => (g * Math.PI) / 180;
@@ -78,14 +79,13 @@ const letter = (lang: string, c: string, x: number, y: number, size: number, rot
   const g = glyph(lang, c);
   return g ? tf(g.d, mul(place(x, y, size / 1000, rot), [1, 0, 0, 1, -g.w / 2, 280])) : '';
 };
-const center = (e: ElCirculo, lang: string, size: number, col: string, lw: number): Capa[] => {
+const center = (e: ElCirculo, lang: string, size: number, col: string, lw: number, tall = 1.7): Capa[] => {
   if (e.center === 'letra') {
     const c = [...(e.outer || 'a').trim()][0] || 'a';
     return [{ d: letter(lang, c, 0, 0, size * 2), fill: col }];
   }
   if (!SYM[e.center]) return [];
-  const h = symH(e.center, size);
-  return symLayers(e.center, -size / 2, -h / 2, size, col, lw);
+  return stamp(e.center, 0, 0, size, e.full ? ORIGINAL : col, lw, tall);
 };
 
 const int = (R: Azar, a: number, b: number) => a + Math.floor(R() * (b - a + 1));
@@ -95,12 +95,10 @@ const pick = <X>(R: Azar, l: readonly X[]): X => l[Math.floor(R() * l.length)]!;
 const figure = (D: Destino, R: Azar, min = 3, max = 12) => {
   const n = min + (D.letters % (max - min + 1)),
     ks: number[] = [];
-  for (let k = 1; k < n / 2; k++) if (Math.cos((Math.PI * k) / n) >= 0.3 && (k > 1 || n < 5)) ks.push(k);
+  for (let k = 1; k < n / 2; k++)
+    if (Math.cos((Math.PI * k) / n) >= (n === 5 ? 0.3 : 0.42) && (k > 1 || n < 5)) ks.push(k);
   return { n, k: pick(R, ks) };
 };
-/** Símbolo centrado en un punto. */
-const stamp = (id: string, x: number, y: number, s: number, col: string, lw: number) =>
-  symLayers(id, x - s / 2, y - symH(id, s) / 2, s, col, lw);
 
 /** Clásico: limpio y simétrico. El texto decide borde, anillos, figura, puntas y centro. */
 export function generado(
@@ -118,6 +116,7 @@ export function generado(
     fill = '',
     fig = '';
   const S: Capa[] = [];
+  const sc = e.full ? ORIGINAL : c;
   const up = -Math.PI / 2,
     { n, k } = figure(D, R);
   let r = R0 - lw;
@@ -185,7 +184,7 @@ export function generado(
   if (mode === 0)
     for (const [x, y] of V) {
       line += cir(x * (rf + nr), y * (rf + nr), nr * 0.95);
-      S.push(...stamp(D.node, x * (rf + nr), y * (rf + nr), nr * 1.15, c, lw * 0.8));
+      S.push(...stamp(D.node, x * (rf + nr), y * (rf + nr), nr * 1.15, sc, lw * 0.8, 1.55));
     }
   else if (mode === 2) fill += V.map(([x, y]) => cir(x * rf, y * rf, R0 * 0.018)).join('');
   fig += k === 1 && n > 4 ? poly(ring(n, rf)) : star(n, k, rf);
@@ -196,7 +195,7 @@ export function generado(
   if (mode === 1) {
     const s = Math.min(R0 * 0.15, (rf - ri) * 0.7, (rf * 1.4) / n),
       q = (rf + ri) / 2 + (n > 4 ? s * 0.1 : 0);
-    for (const [x, y] of ring(n, q, 0, 0, up + Math.PI / n)) S.push(...stamp(D.node, x, y, s, c, lw * 0.8));
+    for (const [x, y] of ring(n, q, 0, 0, up + Math.PI / n)) S.push(...stamp(D.node, x, y, s, sc, lw * 0.8, 1.8));
   }
   r = ri * 0.97;
   line += cir(0, 0, r);
@@ -208,7 +207,7 @@ export function generado(
   }
   if (friezes > 2 && r > R0 * 0.28) frieze(order[2]!, R0 * 0.04);
   // Corazón: a veces otra figura más pequeña alrededor del centro
-  if (r > R0 * 0.26 && R() > 0.35) {
+  if (r > R0 * 0.42 && R() > 0.35) {
     const m = pick(R, [3, 4, 5, 6, 8]),
       flower = R() > 0.5;
     ri = r;
@@ -328,7 +327,7 @@ function caligrafico(
         brush(seg([a[0], k + g], b, 8), (t) => w * (0.5 + 0.5 * Math.sin(Math.PI * t ** 3)) * (t > 0.97 ? 0.1 : 1), R);
     } else ink += brush(seg(a, b, 10, (R() - 0.5) * 0.08), (t) => w * (0.45 + 0.75 * t) * (t > 0.95 ? 0.1 : 1), R);
   }
-  return [{ d: red, fill: c2 }, { d: ink, fill: c }, ...center(e, lang, R0 * small * 0.95, c, lw * 2)];
+  return [{ d: red, fill: c2 }, { d: ink, fill: c }, ...center(e, lang, R0 * small * 0.95, c, lw * 2, 2)];
 }
 
 function sangriento(
@@ -428,7 +427,7 @@ function sangriento(
     { d: line, stroke: c, lw: lw * 0.8 },
     { d: red, fill: c2 },
     { d: ink, fill: c },
-    ...center(e, lang, R0 * 0.3, c, lw * 3),
+    ...center(e, lang, R0 * 0.3, c, lw * 3, 2.7),
   ];
 }
 
@@ -513,7 +512,7 @@ function quebrado(
     if (near < 16) continue;
     const a = rad(g);
     if (i % 2 && node) {
-      S.push(...stamp(node, ...pol(R0 * 0.48, a), R0 * 0.15, c, lw * 1.8));
+      S.push(...stamp(node, ...pol(R0 * 0.48, a), R0 * 0.15, e.full ? ORIGINAL : c, lw * 1.8, 1.9));
       continue;
     }
     const d = 0.13 + R() * 0.06,
@@ -529,7 +528,7 @@ function quebrado(
     s2 = int(R, 60, 100);
   A(0.24, g, g + s2, 1.3);
   A(0.29, g - 5, g + s2 - 12, 0.8);
-  return [{ d: ink, fill: c }, { d: red, fill: c2 }, ...S, ...center(e, lang, R0 * 0.2, c, lw * 2.4)];
+  return [{ d: ink, fill: c }, { d: red, fill: c2 }, ...S, ...center(e, lang, R0 * 0.2, c, lw * 2.4, 3)];
 }
 
 type Trazador = typeof caligrafico;

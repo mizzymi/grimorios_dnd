@@ -1,4 +1,5 @@
 // Elementos nuevos y páginas ya montadas.
+import { ORIGINAL } from './elementos';
 import type { ElCirculo, ElClave, ElSimbolo, ElTexto, Elemento, Grimorio, Pagina } from './tipos';
 
 export const uid = () => Math.random().toString(36).slice(2, 9);
@@ -52,7 +53,7 @@ export const S = (x: number, y: number, w: number, sym: string, o: Partial<ElSim
   y,
   w,
   sym,
-  color: 'tinta',
+  color: ORIGINAL,
   lw: 2,
   rot: 0,
   ...o,
@@ -61,6 +62,7 @@ export const C = (x: number, y: number, w: number, style: string, o: Partial<ElC
   id: uid(),
   t: 'circle',
   auto: 1,
+  full: 1,
   x,
   y,
   w,
@@ -69,8 +71,8 @@ export const C = (x: number, y: number, w: number, style: string, o: Partial<ElC
   inner: 'fuego antiguo',
   lang: 'pluma',
   fig: 'hexagrama',
-  node: 'fuego',
-  center: 'dragon',
+  node: 'el-magma',
+  center: 'el-fuego',
   color: 'tinta',
   color2: 'sangre',
   lw: 1.2,
@@ -119,15 +121,13 @@ export const PAGES: Record<string, [nombre: string, crea: () => Pagina]> = {
           T(404, 282, 160, 17, 'mano', 'Tiempo: 1 acción', { ul: 1 }),
           T(404, 318, 160, 17, 'mano', 'Alcance: 20 pasos', { ul: 1 }),
           T(404, 354, 160, 17, 'mano', 'Componentes: una escama roja y azufre', { ul: 1 }),
-          S(424, 432, 116, 'dragon', { lw: 1.8 }),
-          T(400, 548, 172, 13, 'mano', 'Aprender primero el gesto. ¡Nunca bajo techo!', { color: 'lapis', rot: -4 }),
-          T(92, 540, 285, 18, 'tallado', 'Todo lo que toca se vuelve ceniza', { lh: 1.7, color: 'sangre', tr: 1 }),
-          S(96, 660, 46, 'fuego'),
-          S(152, 660, 46, 'azufre'),
-          S(208, 660, 46, 'sol'),
-          S(300, 670, 150, 'fases', { lw: 1.4 }),
-          S(478, 650, 62, 'llama'),
-          T(300, 716, 240, 15, 'mano', 'Más fuerte con luna llena'),
+          S(438, 418, 62, 'el-fuego'),
+          T(400, 622, 172, 13, 'mano', 'Aprender primero el gesto. ¡Nunca bajo techo!', { color: 'lapis', rot: -4 }),
+          T(92, 470, 285, 18, 'tallado', 'Todo lo que toca se vuelve ceniza', { lh: 1.7, color: 'sangre', tr: 1 }),
+          S(110, 592, 50, 'el-magma'),
+          S(196, 592, 50, 'el-luz'),
+          S(288, 592, 38, 'el-tierra'),
+          T(92, 746, 290, 15, 'mano', 'Combina bien con magma, luz y tierra', { align: 'center' }),
         ],
         { border: 'trenza' },
       ),
@@ -167,11 +167,7 @@ export const PAGES: Record<string, [nombre: string, crea: () => Pagina]> = {
       page(
         [
           T(80, 130, 435, 58, 'gotica', 'Mi grimorio', { align: 'center', wob: 0 }),
-          S(197, 222, 200, 'separador'),
-          C(137, 275, 320, 'clasico', {
-            fig: 'cuadrados',
-            node: 'estrella',
-            center: 'ojo',
+          C(127, 250, 340, 'clasico', {
             outer: 'solo el que sabe leer puede abrir',
           }),
           T(100, 640, 395, 24, 'pluma', 'Propiedad de un mago', { align: 'center' }),
