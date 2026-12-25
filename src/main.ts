@@ -765,8 +765,10 @@ const alignBox = (n: number) =>
     : '');
 // Entre dos cosas no hay nada que repartir, salvo que se lleven a los márgenes de la página.
 const canSpread = (n: number) => n > 2 || (n === 2 && ref === 'pagina');
+/** Lo último que se copió, en el mismo formato que va al portapapeles. */
+let porta = '';
 const pickBox = () =>
-  `<h2>Seleccionar varios</h2><div class="two"><button data-act="varios" aria-pressed="${varios}">Elegir tocando</button><button data-act="todo"${P().els.length ? '' : ' disabled'}>Seleccionar todo</button></div><p class="note">${varios ? 'Toca cada elemento para añadirlo o quitarlo.' : 'Con ratón: Mayús y clic, o arrastra un recuadro desde un hueco vacío.'}</p>`;
+  `<h2>Seleccionar varios</h2><div class="two"><button data-act="varios" aria-pressed="${varios}">Elegir tocando</button><button data-act="todo"${P().els.length ? '' : ' disabled'}>Seleccionar todo</button></div><p class="note">${varios ? 'Toca cada elemento para añadirlo o quitarlo.' : 'Con ratón: Mayús y clic, o arrastra un recuadro desde un hueco vacío.'}</p>${porta ? '<button data-act="pegar">Pegar lo copiado</button>' : ''}`;
 /** La página sin el margen que ocupan los marcos. */
 const margenes = (): Marco4 => {
   const t = tapaDe(P()),
@@ -808,7 +810,7 @@ const VIEWS: Record<Vista, () => string> = {
     if (n > 1)
       return (
         `<h2>${n} elementos seleccionados</h2>${colorDeVarios()}${tintaBox(SEL()[0]!, 'v.')}${alignBox(n)}<p class="note">Arrastra uno y se mueven todos.</p>` +
-        `<div class="two"><button data-act="up">Traer delante</button><button data-act="down">Llevar detrás</button><button data-act="dup">Duplicar</button><button data-act="del">Eliminar</button></div>${pickBox()}`
+        `<div class="two"><button data-act="up">Traer delante</button><button data-act="down">Llevar detrás</button><button data-act="copiar">Copiar</button><button data-act="cortar">Cortar</button><button data-act="dup">Duplicar</button><button data-act="del">Eliminar</button></div>${pickBox()}`
       );
     if (!e)
       return `${pickBox()}<h2>Elementos de la página</h2>${
@@ -885,7 +887,7 @@ const VIEWS: Record<Vista, () => string> = {
       tintaBox(e) +
       F.range('rot', 'Giro', Math.round(e.rot), -180, 180, 1, '°') +
       alignBox(1) +
-      `<div class="two"><button data-act="up">Traer delante</button><button data-act="down">Llevar detrás</button><button data-act="dup">Duplicar</button><button data-act="del">Eliminar</button></div>` +
+      `<div class="two"><button data-act="up">Traer delante</button><button data-act="down">Llevar detrás</button><button data-act="copiar">Copiar</button><button data-act="cortar">Cortar</button><button data-act="dup">Duplicar</button><button data-act="del">Eliminar</button></div>` +
       pickBox()
     );
   },
@@ -1331,6 +1333,8 @@ function act(a: string): void {
     varios = !varios;
     return panel();
   }
+  if (a === 'copiar' || a === 'cortar') return deBoton(a);
+  if (a === 'pegar') return void pegar(porta);
   if (a === 'todo') return pickAll(L.map((x) => x.id));
   if (a === 'del' && es.length) {
     p.els = rest;
@@ -1694,6 +1698,102 @@ addEventListener('keydown', (ev) => {
     }
     commit();
   }
+});
+
+/* ---------- Copiar y pegar ---------- */
+const MIO = 'application/x-grimorio';
+/** Guarda lo seleccionado, con los dibujos que use, y devuelve también sus palabras para otros programas. */
+function copiar(): string {
+  const es = SEL(),
+    imgs: Record<string, string> = {};
+  for (const e of es) if (e.t === 'img') imgs[e.src] = G.imgs[e.src]!;
+  porta = JSON.stringify({ v: 4, pages: [{ els: es }], imgs });
+  return es
+    .map((e) => (e.t === 'text' ? e.text : e.t === 'circle' ? [e.outer, e.inner].filter(Boolean).join('\n') : ''))
+    .filter(Boolean)
+    .join('\n\n');
+}
+/** Pone lo copiado en la página abierta. Falso si no había nada que se pudiera pegar. */
+function pegar(datos: string): boolean {
+  let g: Grimorio;
+  try {
+    g = clean(JSON.parse(datos));
+  } catch {
+    return false;
+  }
+  const es = g.pages[0]!.els,
+    L = P().els;
+  if (!es.length) return false;
+  Object.assign(G.imgs, g.imgs);
+  // En una tapa, nada cae sobre el lomo; y una copia no tapa a su original
+  const caja = union(es.map(bounds)),
+    [x, w] = util(tapaDe(P())),
+    dx = Math.max(x - caja[0], Math.min(0, x + w - caja[2]));
+  for (const e of es) e.x += dx;
+  while (es.some((e) => L.some((o) => o.t === e.t && Math.abs(o.x - e.x) < 1 && Math.abs(o.y - e.y) < 1)))
+    for (const e of es) {
+      e.x += 16;
+      e.y += 16;
+    }
+  L.push(...es);
+  varios = false;
+  draw();
+  pickAll(es.map((e) => e.id));
+  commit();
+  return true;
+}
+/** Desde un botón no llega el portapapeles, así que se le pide al navegador que copie. */
+function deBoton(a: 'copiar' | 'cortar') {
+  if (!SEL().length) return;
+  copiar();
+  document.execCommand('copy');
+  if (a === 'cortar') act('del');
+  else panel();
+  toast(
+    a === 'cortar'
+      ? 'Cortado. Ya puedes pegarlo en cualquier página.'
+      : 'Copiado. Ya puedes pegarlo en cualquier página.',
+  );
+}
+const ocupado = () => read || dlg.open || idi.open || !$('inicio').hidden;
+/** El campo en el que se está escribiendo, si lo hay: ahí mandan el copiar y pegar de siempre. */
+const escribiendo = () => {
+  const f = document.activeElement;
+  return f instanceof HTMLTextAreaElement || (f instanceof HTMLInputElement && /^(text|search|number)$/.test(f.type))
+    ? f
+    : null;
+};
+for (const k of ['copy', 'cut'] as const)
+  document.addEventListener(k, (ev) => {
+    const f = escribiendo();
+    if (ocupado() || !ev.clipboardData || !SEL().length) return;
+    // Con el cursor en el texto y nada marcado, copiar se refiere al elemento entero
+    if (f && (k === 'cut' || f.id !== 'f-text' || f.selectionStart !== f.selectionEnd)) return;
+    if (!f && String(getSelection())) return;
+    ev.preventDefault();
+    ev.clipboardData.setData('text/plain', copiar());
+    ev.clipboardData.setData(MIO, porta);
+    if (k === 'cut') act('del');
+    else toast('Copiado. Ya puedes pegarlo en cualquier página.');
+  });
+document.addEventListener('paste', (ev) => {
+  const f = escribiendo(),
+    d = ev.clipboardData;
+  if (ocupado() || !d || (f && f.id !== 'f-text')) return;
+  const mio = d.getData(MIO);
+  if (mio) {
+    if (pegar(mio)) ev.preventDefault();
+    return;
+  }
+  if (f) return;
+  const foto = [...d.files].find((x) => x.type.startsWith('image/')),
+    t = d.getData('text/plain').trim().slice(0, 4000);
+  if (!foto && !t) return;
+  ev.preventDefault();
+  // Lo escrito manda: muchos programas copian un texto con una foto suya al lado
+  if (!t) return void image(foto!);
+  const [x, w] = util(tapaDe(P()));
+  add(T(x + (w - 320) / 2, 300, 320, 26, G.lang, t, { lh: 1.5 }));
 });
 
 /* ---------- Descargas ---------- */
