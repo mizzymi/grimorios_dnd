@@ -1,6 +1,6 @@
 # Taller de grimorios
 
-Web para crear grimorios de fantasía: páginas de pergamino con textos en dracónico, círculos mágicos y símbolos, que se descargan en PDF. Está hecha en TypeScript, sin servidor y sin dependencias en el navegador.
+Web para crear grimorios de fantasía: páginas de pergamino con textos en dracónico, círculos mágicos y símbolos, que se descargan en PDF. Está hecha en TypeScript, sin servidor y sin dependencias en el navegador: todo lo que necesita, también las letras de la interfaz, va en la propia web.
 
 ## Empezar
 
@@ -8,9 +8,27 @@ Web para crear grimorios de fantasía: páginas de pergamino con textos en drac�
 npm install
 npm run dev      # desarrollo
 npm run build    # comprueba los tipos y genera dist/
+npm run build:unico  # toda la web en un solo archivo, dist-unico/index.html
 ```
 
 `dist/` es una web estática: se puede subir a cualquier alojamiento.
+
+### Al publicarla
+
+Indica la dirección pública al compilar, para que los buscadores y las redes la enlacen bien:
+
+```sh
+SITIO=https://ejemplo.com/grimorios/ npm run build
+```
+
+Con ella se escriben la dirección canónica, la imagen para compartir (`public/compartir.jpg`), `sitemap.xml` y `robots.txt`. Este último solo cuenta si la web está en la raíz del dominio; si está en una carpeta, da de alta el mapa del sitio en Google Search Console.
+
+## Qué se descarga y cuándo
+
+- El menú llega ya escrito en `index.html` y se ve antes de que arranque el código. `paintMenu`, en `src/main.ts`, lo rehace con los libros guardados: si cambias uno, cambia el otro.
+- Cada alfabeto se descarga la primera vez que hace falta. Si un dibujo se pide antes de que lleguen sus letras, sale vacío y se repinta solo.
+- Los botones de los símbolos usan versiones pequeñas que se generan al compilar.
+- Los fondos de papel se pintan en un hilo aparte.
 
 ## Cómo está organizado
 
@@ -31,14 +49,16 @@ npm run build    # comprueba los tipos y genera dist/
 | `src/papel.ts`          | Fondos de papel y tintas                                         |
 | `src/pdf.ts`            | Escritor de PDF vectorial                                        |
 | `src/almacen.ts`        | Guardado en el navegador y copias                                |
-| `src/alfabetos/`        | Un `.json` por alfabeto                                          |
+| `src/pergamino.ts`      | Dibujo de los fondos, en un hilo aparte                          |
+| `src/alfabetos/`        | Un `.json` por alfabeto, con sus letras, y sus fichas            |
+| `vite.config.ts`        | Compilación, datos para buscadores y versión de un solo archivo  |
 
 ## Añadir un idioma
 
-1. Crea `src/alfabetos/<idioma>.json` con el tipo `Alfabeto` de `src/tipos.ts`. Cada letra es `[ancho, trazado]` en milésimas del tamaño, con la `y` hacia abajo, la línea base en 0 y solo órdenes `M L Q C Z` absolutas.
-2. Pon `"magic": true` y apúntalo en `src/alfabetos/index.ts`.
+1. Crea `src/alfabetos/<idioma>.json` con la forma `{ "g": { … } }` (tipo `Trazos` de `src/tipos.ts`). Cada letra es `[ancho, trazado]` en milésimas del tamaño, con la `y` hacia abajo, la línea base en 0 y solo órdenes `M L Q C Z` absolutas.
+2. Apúntalo en `ALFABETOS`, en `src/alfabetos/fichas.ts`, con su nombre, su idioma, el ancho del espacio y `magic: true`.
 
-Con eso ya aparece en el selector. En `HABLANTES`, en el mismo archivo, se dice quién lo habla.
+Con eso ya aparece en el selector y en la lista de la portada. En `HABLANTES`, en el mismo archivo, se dice quién lo habla. El número de idiomas también se cita en los textos de `index.html`.
 
 Para darle su propio círculo mágico, añade una función en `src/circulosIdioma.ts` y apúntala en `POR_IDIOMA`; si no, usa las formas del dracónico (clásico, caligráfico, sangriento o quebrado, según el texto).
 
@@ -57,6 +77,6 @@ Los textos se transcriben letra a letra; no se traducen a un vocabulario inventa
 - Gigante: Ny Stormning, de Cannot Into Space Fonts. SIL Open Font License.
 - Dracónico tallado: vectorizado de la tabla de referencia del proyecto. Las cifras son de Iokharic.
 - Dibujos de los elementos: aportados por mizzymi.
-- Caveat, Pirata One e IM Fell English: SIL Open Font License.
+- Caveat, Pirata One, IM Fell English, Alegreya Sans y Grenze Gotisch: SIL Open Font License.
 
 Proyecto de aficionados, sin relación con Wizards of the Coast.

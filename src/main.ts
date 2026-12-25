@@ -1,5 +1,6 @@
+import './fuentes.css';
 import './estilo.css';
-import { ALFABETOS, HABLANTES } from './alfabetos';
+import { ALFABETOS, HABLANTES, alLlegar, cargar, completo } from './alfabetos';
 import { alinear, distribuir, iman, union, type Eje, type Referencia, type Sitio } from './alinear';
 import { clean, store, upgrade, type Sitio as Guardado } from './almacen';
 import { FIG, SYM } from './art';
@@ -15,10 +16,10 @@ import {
   imageUrl,
   type Pixeles,
 } from './elementos';
-import { alfabeto, variante } from './letras';
+import { FALL, alfabeto, variante } from './letras';
 import { HUECO, apertura, esTapa, lados, nombre, vecina } from './libro';
 import { CUERO, TIPOS, getPaper, inkFor, oscuro, tono, type Fondo } from './papel';
-import { makePDF, type ImagenPDF, type PaginaPDF } from './pdf';
+import type { ImagenPDF, PaginaPDF } from './pdf';
 import {
   BORDERS,
   C,
@@ -142,7 +143,7 @@ const body = (e: Elemento, p: Pagina, r: boolean) => {
 const back = (p: Pagina): string =>
   (papers[p.paper]
     ? `<image href="${papers[p.paper]!.url}" width="${W}" height="${H}" preserveAspectRatio="none"/>`
-    : (void loadPaper(p.paper), '')) +
+    : (void loadPaper(p.paper), `<rect width="${W}" height="${H}" fill="${tono(p.paper)}"/>`)) +
   paths(border(p, inkFor(p.paper), read && alfabeto(p.blang).magic ? 'libro' : p.blang));
 const loadPaper = (id: string) =>
   getPaper(id).then((x) => {
@@ -542,7 +543,7 @@ const F = {
       oro: 'Oro',
     }),
 };
-const symIcon = (id: string) => `<img src="${SYM[id]!.img}" alt="">`;
+const symIcon = (id: string) => `<img src="${SYM[id]!.mini}" alt="" loading="lazy" decoding="async">`;
 const circIcon = (k: string) => {
   const o = el(
     C(0, 0, 200, k, {
@@ -570,11 +571,27 @@ const svgFit = (e: Elemento) =>
   `<svg data-fit aria-hidden="true">${paths(el({ ...e, id: 'muestra' }, inkFor('pergamino')).layers)}</svg>`;
 const muestra = (k: string) => svgFit(MUESTRAS[k]!());
 /** Una palabra escrita en un alfabeto. */
-const trozo = (lang: string, text: string) => svgFit(T(0, 0, 4000, 40, lang, text, { wob: 0 }));
+const trozo = (lang: string, text: string) =>
+  `<span class="trozo" data-l="${lang}" data-t="${esc(text)}">${svgFit(T(0, 0, 4000, 40, lang, text, { wob: 0 }))}</span>`;
+let llegada = 0;
+// Han llegado letras que faltaban: se rehace lo que se pintó sin ellas. Si llegan varias seguidas, una sola vez.
+alLlegar(() => {
+  clearTimeout(llegada);
+  llegada = window.setTimeout(() => {
+    for (const k of Object.keys(icons)) delete icons[k];
+    sello = '';
+    for (const s of document.querySelectorAll<HTMLElement>('.trozo')) {
+      s.outerHTML = trozo(s.dataset['l']!, s.dataset['t']!);
+    }
+    fit(document.body);
+    refresh();
+  }, 30);
+});
 /** Ajusta cada muestra a lo que ocupa su dibujo. */
 const fit = (en: Element = $('panel')) => {
   for (const s of en.querySelectorAll<SVGSVGElement>('[data-fit]')) {
     const b = s.getBBox();
+    if (!b.width) continue;
     s.setAttribute('viewBox', `${b.x - 2} ${b.y - 2} ${b.width + 4} ${b.height + 4}`);
   }
 };
@@ -1086,7 +1103,7 @@ $('panel').addEventListener('click', (ev) => {
 async function swap(id: string) {
   await flush();
   const g = (await store.all()).find((x) => x.id === id);
-  if (g) enter(clone(g));
+  if (g) await enter(clone(g));
 }
 async function kill(id: string) {
   if (id === G.id) {
@@ -1155,8 +1172,8 @@ const importar = () =>
     try {
       const g = clean(JSON.parse(await f.text()));
       if (G) await flush();
-      enter(g, true);
-      toast('Copia abierta.');
+      await enter(g, true);
+      if (G === g) toast('Copia abierta.');
     } catch {
       toast('Ese archivo no es una copia de un grimorio.');
     }
@@ -1523,14 +1540,16 @@ async function build(pages: Pagina[], scale: number, bg: boolean) {
   for (const p of pages) {
     const b = bg && p.paper !== 'blanco' ? await getPaper(p.paper) : null,
       ink = inkFor(bg ? p.paper : 'blanco'),
-      items: PaginaPDF['items'] = [{ m: [1, 0, 0, 1, 0, 0], layers: border(p, ink, p.blang), img: null }];
+      marco = await completo(() => border(p, ink, p.blang)),
+      items: PaginaPDF['items'] = [{ m: [1, 0, 0, 1, 0, 0], layers: marco, img: null }];
     for (const e of p.els) {
-      const o = el(e, ink, false);
+      const o = await completo(() => el(e, ink, false));
       for (const l of o.layers) if (l.img) symbols.set(claveImagen(l.img), await getPixels(l.img));
       items.push({ m: matrix(e, o.h), layers: o.layers, img: e.t === 'img' && G.imgs[e.src] ? await pix(e) : null });
     }
     out.push({ bg: b, items });
   }
+  const { makePDF } = await import('./pdf');
   return makePDF({ symbols, title: G.title || 'Grimorio', width: W, height: H, scale, pages: out });
 }
 $('pdf').onclick = () => dlg.showModal();
@@ -1719,7 +1738,7 @@ function paintMenu() {
     foco = document.activeElement?.id;
   if (nuevo) {
     const cuero = nuevo.paper.slice(CUERO.length);
-    $('inicio').innerHTML =
+    $('menu-in').innerHTML =
       `<h1>Un libro nuevo</h1><div class="crear"><div class="tomo" id="previa"></div><form id="crear"><label>Título<input id="n-t" maxlength="80" placeholder="Mi grimorio" value="${esc(nuevo.title)}"></label>${F.lang('n', 'Idioma', nuevo.lang)}<div class="campo"><span>Color del cuero</span><div class="cols">${Object.entries(
         CUEROS,
       )
@@ -1734,7 +1753,7 @@ function paintMenu() {
     fit($('inicio'));
     if (foco) document.getElementById(foco)?.focus();
   } else
-    $('inicio').innerHTML = `<h1>Taller de grimorios</h1><div class="mesa">${
+    $('menu-in').innerHTML = `<h1>Taller de grimorios</h1><div class="mesa">${
       u
         ? `<button class="carta" data-m="seguir"><span class="tomo" data-tapa="${u.id}"></span><b>Seguir con el último</b><span>${esc(u.title || 'Sin título')}</span><small>${cuando(u.at)}</small></button>`
         : ''
@@ -1743,6 +1762,7 @@ function paintMenu() {
         ? `<h2>Tus otros grimorios (${otros.length})</h2><div class="balda">${otros.map((g) => `<div><button class="carta" data-abre="${g.id}"><span class="tomo" data-tapa="${g.id}"></span><span>${esc(g.title || 'Sin título')}</span></button><button class="quita" data-quita="${g.id}">Borrar</button></div>`).join('')}</div>`
         : ''
     }<div class="pie"><button data-m="ejemplo">Ver el libro de ejemplo</button><button data-m="copia">Abrir una copia</button></div><p class="note" id="aviso"></p>`;
+  $('sobre').hidden = !!nuevo;
   avisar();
   covers();
 }
@@ -1793,8 +1813,30 @@ function marcapaginas(id: string, pag?: number): number | null {
     return null;
   }
 }
+/** Alfabetos que hacen falta para enseñar un libro y los botones de escritura. */
+const alfabetosDe = (g: Grimorio) => [
+  ...['gotica', 'mano', g.lang, variante(g.lang)],
+  ...g.pages.flatMap((p) => [
+    ...(p.border === 'runas' ? [p.blang] : []),
+    ...p.els.flatMap((e) => ('lang' in e ? [e.lang, ...(e.t === 'key' ? [FALL] : [])] : [])),
+  ]),
+];
+/** Último libro que se ha pedido abrir. */
+let entrando: Grimorio | null = null;
 /** Entra en un libro: aparece cerrado y se abre por donde se dejó. */
-function enter(g: Grimorio, estrena = false) {
+async function enter(g: Grimorio, estrena = false) {
+  entrando = g;
+  $('inicio').setAttribute('aria-busy', 'true');
+  try {
+    await cargar(alfabetosDe(g));
+  } catch (e) {
+    console.error(e);
+    if (entrando === g) toast('No se han podido descargar las letras. Revisa la conexión y vuelve a intentarlo.');
+    return;
+  } finally {
+    if (entrando === g) $('inicio').removeAttribute('aria-busy');
+  }
+  if (entrando !== g) return;
   const pag = Math.max(1, marcapaginas(g.id) ?? g.pag ?? 1);
   $('inicio').hidden = true;
   document.querySelector('header')!.inert = document.querySelector('main')!.inert = false;
@@ -1816,7 +1858,7 @@ $('inicio').addEventListener('submit', (ev) => {
     title = nuevo.title.trim() || 'Mi grimorio',
     dentro = [newPage('portada', lang), newPage('blanca', lang)];
   for (const e of dentro[0]!.els) if (e.t === 'text' && e.text === 'Mi grimorio') e.text = title;
-  enter(bound(title, dentro, lang, paper, { letra, adorno }), true);
+  void enter(bound(title, dentro, lang, paper, { letra, adorno }), true);
 });
 $('inicio').addEventListener('input', (ev) => {
   if (!nuevo) return;
@@ -1835,7 +1877,7 @@ $('inicio').addEventListener('click', (ev) => {
   const d = b.dataset,
     m = d['m'],
     abre = libros.find((g) => g.id === (m === 'seguir' ? libros[0]?.id : d['abre']));
-  if (abre) return enter(clone(abre));
+  if (abre) return void enter(clone(abre));
   if (m === 'nuevo') {
     nuevo = { title: '', lang: 'pluma', paper: GRANATE, letra: 'oro', adorno: 'oro' };
     paintMenu();
@@ -1843,7 +1885,7 @@ $('inicio').addEventListener('click', (ev) => {
   } else if (m === 'lista') {
     nuevo = null;
     paintMenu();
-  } else if (m === 'ejemplo') enter(sample(), true);
+  } else if (m === 'ejemplo') void enter(sample(), true);
   else if (m === 'copia') importar();
   else if (d['cuero'] && nuevo) {
     nuevo.paper = CUERO + d['cuero'];
@@ -1973,4 +2015,10 @@ $('menu').onclick = $('menu2').onclick = () => void showMenu();
 }
 
 /* ---------- Arranque ---------- */
-void showMenu();
+// Con el menú ya a la vista, se adelantan las letras que harán falta al abrir el último libro o empezar uno.
+const ocioso = window.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 200));
+void showMenu().then(() =>
+  ocioso(
+    () => void cargar(libros[0] ? alfabetosDe(libros[0]) : ['pluma', 'tallado', 'gotica', 'mano']).catch(() => {}),
+  ),
+);

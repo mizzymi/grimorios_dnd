@@ -17,14 +17,16 @@ export interface Alfabeto {
   magic?: boolean;
   /** Ancho del espacio, en milésimas. */
   s: number;
-  /** Cada letra: ancho y trazado, en milésimas del tamaño. */
-  g: Record<string, [ancho: number, trazado: string]>;
 }
+/** Los dibujos de un alfabeto. Cada letra: ancho y trazado, en milésimas del tamaño. */
+export type Trazos = Record<string, [ancho: number, trazado: string]>;
 export interface Simbolo {
   name: string;
   group: string;
   /** Dirección del dibujo en color. */
   img: string;
+  /** El mismo dibujo en pequeño, para los botones. */
+  mini: string;
   w: number;
   h: number;
 }
