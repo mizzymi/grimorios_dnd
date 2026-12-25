@@ -17,6 +17,7 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="preload" href="/src/logo.webp" as="image" type="image/webp" fetchpriority="high" />
     <link
       rel="preload"
       href="/node_modules/@fontsource/grenze-gotisch/files/grenze-gotisch-latin-500-normal.woff2"
@@ -44,7 +45,11 @@
   </head>
   <body data-mesa="cuero">
     <header inert>
-      <div class="marca"><button id="menu" title="Volver al menú">Grimorios Reimii</button></div>
+      <div class="marca">
+        <button id="menu" title="Volver al menú">
+          <img src="/src/logo.webp" width="1053" height="183" alt="Grimorios Reimii" />
+        </button>
+      </div>
       <input id="titulo" aria-label="Título del grimorio" maxlength="80" />
       <div class="acts">
         <button id="menu2" aria-label="Menú" title="Volver al menú">
@@ -89,7 +94,7 @@
     <section id="inicio" aria-label="Menú de inicio">
       <!-- src/main.ts rehace «menu-in» con los libros guardados; aquí está lo que ve quien entra por primera vez. -->
       <div id="menu-in">
-        <h1>Grimorios Reimii</h1>
+        <h1><img src="/src/logo.webp" width="1053" height="183" alt="Grimorios Reimii" /></h1>
         <div class="mesa">
           <button class="carta" data-m="nuevo">
             <span class="tomo vacio">+</span><b>Nuevo libro</b><span>Elige título, idioma y colores</span>

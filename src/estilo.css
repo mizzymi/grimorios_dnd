@@ -109,6 +109,14 @@ h1,
   margin: 0;
   white-space: nowrap;
 }
+/* El oro del logo es oscuro: se aclara un poco para que se lea sobre el cuero */
+h1 img,
+.marca img {
+  display: block;
+  width: auto;
+  height: 46px;
+  filter: brightness(1.22) drop-shadow(0 2px 3px #0009);
+}
 #titulo {
   flex: 1;
   max-width: 380px;
@@ -1009,6 +1017,13 @@ dialog {
   display: block;
   font-size: clamp(40px, 7vw, 64px);
   white-space: normal;
+}
+#inicio h1 img {
+  width: min(100%, 640px);
+  height: auto;
+  margin: auto;
+  /* Sobre la madera clara hace falta más sombra */
+  filter: brightness(1.38) drop-shadow(0 1px 1px #000c) drop-shadow(0 4px 12px #000b);
 }
 #inicio h2 {
   font: 500 30px/1.1 var(--goth);
