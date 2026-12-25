@@ -31,13 +31,19 @@ for (const [archivo, name, w, h] of LISTA) {
 
 /** El sello de lacre que hace oficial un libro. No sale entre los símbolos ni lo usan los círculos. */
 export const SELLO = 'sello-arcano';
-SYM[SELLO] = {
-  name: 'Sello arcano',
-  group: 'Sellos',
-  w: 100,
-  h: (100 * 700) / 684,
-  img: FOTOS['./simbolos/sello.webp']!,
-};
+/** La cera tiene grosor: una sombra pegada al canto y otra que cae sobre el papel. Van sueltas porque no giran con el sello. */
+export const SOMBRAS: [id: string, dx: number, dy: number][] = [
+  ['sello-sombra', 3.4, 2.6],
+  ['sello-canto', 1.3, 1],
+];
+for (const [id, archivo] of [[SELLO, 'sello'], ...SOMBRAS.map(([id]) => [id, id])] as [string, string][])
+  SYM[id] = {
+    name: 'Sello arcano',
+    group: 'Sellos',
+    w: 100,
+    h: (100 * 704) / 692,
+    img: FOTOS[`./simbolos/${archivo}.webp`]!,
+  };
 
 /** Colores principales de cada símbolo, tomados de su dibujo: [primario, secundario]. */
 export const PALETA: Partial<Record<string, [string, string]>> = Object.fromEntries(
