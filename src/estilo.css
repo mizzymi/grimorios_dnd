@@ -353,6 +353,26 @@ input[type='range']::-moz-range-thumb {
 .esc svg {
   height: 54px;
 }
+.tinte {
+  margin-bottom: 14px;
+}
+.tinte > span {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 14px;
+  font-weight: 500;
+}
+/* Los colores del libro, siempre a la vista, y la paleta completa pegada debajo */
+.tinte > .cols {
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  border-radius: 8px 8px 0 0;
+}
+.tinte .pal {
+  margin: 0;
+  border-radius: 0 0 8px 8px;
+}
 .pal {
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -1020,6 +1040,31 @@ dialog {
 }
 .crear .cols {
   border-radius: 8px;
+}
+.crear .cols input {
+  width: 34px;
+  height: 34px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 2px solid #fff6dc;
+  border-radius: 50%;
+  background: conic-gradient(#c8432b, #e2a13a, #7f9a4b, #3f8f88, #6a62a8, #c8432b);
+  cursor: pointer;
+}
+.crear .cols input:not([data-on])::-webkit-color-swatch {
+  opacity: 0;
+}
+.crear .cols input::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.crear .cols input::-webkit-color-swatch {
+  border: 0;
+  border-radius: 50%;
+}
+.crear .cols input[data-on] {
+  outline: 3px solid #a3201a;
+  outline-offset: 1px;
 }
 #menu {
   min-height: 0;

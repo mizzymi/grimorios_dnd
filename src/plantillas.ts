@@ -190,34 +190,49 @@ export const PAGES: Record<string, [nombre: string, crea: () => Pagina]> = {
   blanca: ['En blanco', () => page()],
 };
 export const GRANATE = 'cuero:#5c1a27';
-const TAPA = { border: 'esquinas', bcolor: 'oro', bcolor2: 'oro' };
-const ORO = { color: 'oro', capColor: 'oro' };
-export const newCover = (title: string, lang = 'pluma', paper = GRANATE): Pagina =>
+/** Tintas de las tapas: las letras por un lado; el círculo, el símbolo y el marco por otro. */
+export interface TintasTapa {
+  letra: string;
+  adorno: string;
+}
+const DORADO: TintasTapa = { letra: 'oro', adorno: 'oro' };
+const enLetra = ({ letra }: TintasTapa) => ({ color: letra, capColor: letra });
+const enMarco = ({ adorno }: TintasTapa) => ({ border: 'esquinas', bcolor: adorno, bcolor2: adorno });
+export const newCover = (title: string, lang = 'pluma', paper = GRANATE, tintas = DORADO): Pagina =>
   vestir(
     page(
       [
-        T(60, 96, 475, title.length > 16 ? 50 : 66, 'gotica', title, { align: 'center', wob: 0, lh: 1.05, ...ORO }),
+        T(60, 96, 475, title.length > 16 ? 50 : 66, 'gotica', title, {
+          align: 'center',
+          wob: 0,
+          lh: 1.05,
+          ...enLetra(tintas),
+        }),
         C(117, 262, 361, 'clasico', {
           outer: title,
           inner: 'solo el que sabe leer puede abrir',
-          color: 'oro',
-          color2: 'oro',
+          color: tintas.adorno,
+          color2: tintas.adorno,
           full: 0,
         }),
-        T(80, 680, 435, 24, 'pluma', 'Propiedad de un mago', { align: 'center', ...ORO }),
+        T(80, 680, 435, 24, 'pluma', 'Propiedad de un mago', { align: 'center', ...enLetra(tintas) }),
       ],
-      { ...TAPA, paper },
+      { ...enMarco(tintas), paper },
     ),
     lang,
   );
-export const newBack = (lang = 'pluma', paper = GRANATE): Pagina =>
+export const newBack = (lang = 'pluma', paper = GRANATE, tintas = DORADO): Pagina =>
   vestir(
     page(
       [
-        S(257, 270, 80, 'el-fuego', { color: 'oro' }),
-        T(90, 560, 415, 20, 'tallado', 'Aquí acaba el saber y empieza el fuego', { align: 'center', lh: 1.7, ...ORO }),
+        S(257, 270, 80, 'el-fuego', { color: tintas.adorno }),
+        T(90, 560, 415, 20, 'tallado', 'Aquí acaba el saber y empieza el fuego', {
+          align: 'center',
+          lh: 1.7,
+          ...enLetra(tintas),
+        }),
       ],
-      { ...TAPA, paper },
+      { ...enMarco(tintas), paper },
     ),
     lang,
   );
@@ -245,8 +260,8 @@ export const book = (title: string, pages: Pagina[]): Grimorio => ({
   at: Date.now(),
 });
 /** Un grimorio con sus dos tapas alrededor de las páginas. */
-export const bound = (title: string, inside: Pagina[], lang = 'pluma', paper = GRANATE): Grimorio => ({
-  ...book(title, [newCover(title, lang, paper), ...inside, newBack(lang, paper)]),
+export const bound = (title: string, inside: Pagina[], lang = 'pluma', paper = GRANATE, tintas = DORADO): Grimorio => ({
+  ...book(title, [newCover(title, lang, paper, tintas), ...inside, newBack(lang, paper, tintas)]),
   lang,
 });
 export const sample = () =>

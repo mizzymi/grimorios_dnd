@@ -3,7 +3,18 @@ import { ALFABETOS, HABLANTES } from './alfabetos';
 import { alinear, distribuir, iman, union, type Eje, type Referencia, type Sitio } from './alinear';
 import { clean, store, upgrade, type Sitio as Guardado } from './almacen';
 import { FIG, SYM } from './art';
-import { DEL_SIMBOLO, ELEMENTOS, ORIGINAL, PALETA, claveImagen, getPixels, imageUrl, type Pixeles } from './elementos';
+import { destino } from './destino';
+import {
+  DEL_SIMBOLO,
+  ELEMENTOS,
+  ORIGINAL,
+  PALETA,
+  claveImagen,
+  getPixels,
+  idElemento,
+  imageUrl,
+  type Pixeles,
+} from './elementos';
 import { alfabeto, variante } from './letras';
 import { HUECO, apertura, esTapa, lados, nombre, vecina } from './libro';
 import { CUERO, TIPOS, getPaper, inkFor, oscuro, tono, type Fondo } from './papel';
@@ -391,23 +402,97 @@ const symOpts = (v: string) => {
     .map(([n, o]) => `<optgroup label="${esc(n)}">${opts(o, v)}</optgroup>`)
     .join('');
 };
-// Paletas plegables: la fila enseña el color actual y al abrirla salen todos.
 const RUEDA = 'conic-gradient(#c8432b,#e2a13a,#7f9a4b,#3f8f88,#6a62a8,#c8432b)';
+const ESPECIALES = new Set([ORIGINAL, DEL_SIMBOLO, 'igual', 'marco', '']);
+const TINTEROS: Record<string, string> = {
+  tinta: 'Tinta',
+  sangre: 'Sangre',
+  lapis: 'Lapislázuli',
+  oro: 'Oro',
+  verde: 'Verde',
+  sepia: 'Sepia',
+};
+const nombreColor = (c: string) => {
+  if (TINTEROS[c]) return TINTEROS[c];
+  for (const id of ELEMENTOS) {
+    const i = PALETA[id]!.indexOf(c);
+    if (i >= 0) return `${SYM[id]!.name}, ${i ? 'secundario' : 'primario'}`;
+  }
+  return 'Color propio ' + c;
+};
+/** Colores que se ven en el libro: primero los de las letras, después los de dibujos y marcos. */
+function coloresDelLibro(): Set<string> {
+  const letras: string[] = [],
+    resto: string[] = [];
+  for (const p of G.pages) {
+    for (const e of p.els) {
+      if (e.t === 'img') continue;
+      if (e.t === 'text') {
+        letras.push(e.color);
+        if (e.cap) letras.push(e.capColor);
+        if (e.ul && !e.vert) letras.push(e.ulColor);
+        if (e.tr && !e.vert) letras.push(e.trColor);
+      } else if (e.t === 'key') letras.push(e.color, e.color2);
+      else if (e.t === 'sym') resto.push(...(e.color === ORIGINAL ? (PALETA[e.sym] ?? []) : [e.color]));
+      else {
+        const D = destino(e),
+          propios = PALETA[D.center] ?? PALETA[D.node] ?? [];
+        [e.color, e.color2].forEach((c, i) => resto.push(c === DEL_SIMBOLO ? (propios[i] ?? '') : c));
+      }
+    }
+    const m = MARCO[p.border];
+    if (m) resto.push(p.bcolor === 'marco' ? m[0] : p.bcolor, p.bcolor2 === 'marco' ? m[1] : p.bcolor2);
+  }
+  return new Set([...letras, ...resto].filter((c) => !ESPECIALES.has(c)));
+}
+// Los colores usados guardan su sitio mientras se edita, y los tres últimos que se dejan de usar siguen a mano.
+let aMano: string[] = [],
+  aManoDe = '';
+function coloresAMano(): string[] {
+  const usados = coloresDelLibro();
+  if (aManoDe !== G.id) {
+    aMano = [];
+    aManoDe = G.id;
+  }
+  aMano = [...new Set([...aMano, ...usados])];
+  const sueltos = aMano.filter((c) => !usados.has(c)).slice(-3);
+  return (aMano = aMano.filter((c) => usados.has(c) || sueltos.includes(c)));
+}
+// Cada color enseña a la vista los que ya usa el libro; el resto está en una paleta plegable.
 let openPalette = '';
 const swatches = (k: string, l: string, v: string, n: Record<string, string>, special: Record<string, string> = {}) => {
   const i = inkFor(P().paper),
-    show = (c: string) => special[c] ?? (c === ORIGINAL || c === DEL_SIMBOLO ? RUEDA : i(c)),
-    own = !(v in n);
-  return `<details class="pal" data-pal="${k}"${openPalette === k ? ' open' : ''}><summary id="pal-${k}">${l}<i style="--c:${show(v)}"></i></summary><div class="cols">${Object.entries(
-    n,
-  )
-    .map(
-      ([c, name]) =>
-        `<button data-col="${k}" data-v="${c}" style="--c:${show(c)}" aria-label="${name}" title="${name}" aria-pressed="${c === v}"></button>`,
-    )
+    cuero = k === 'p.cuero',
+    show = (c: string) => special[c] ?? (cuero ? c : c === ORIGINAL || c === DEL_SIMBOLO ? RUEDA : i(c)),
+    own = v !== '' && !(v in n),
+    boton = (c: string, name: string, id = '') =>
+      `<button type="button"${id && ` id="${id}"`} data-col="${k}" data-v="${c}" style="--c:${show(c)}" aria-label="${name}" title="${name}" aria-pressed="${c === v}"></button>`;
+  const mano = cuero
+    ? [G.pages[0]!, G.pages[G.pages.length - 1]!]
+        .filter((p) => p.paper.startsWith(CUERO))
+        .map((p) => p.paper.slice(CUERO.length))
+    : coloresAMano();
+  // Los valores propios de este campo, como «Colores originales», van delante
+  const fila = [...new Set([...Object.keys(n).filter((c) => ESPECIALES.has(c)), ...mano])],
+    vistos = new Set<string>(),
+    usados = fila.filter((c) => {
+      // Dos colores que en este papel se ven iguales ocupan un solo sitio
+      const s = ESPECIALES.has(c) ? c : show(c);
+      if (c !== v && (vistos.has(s) || (!ESPECIALES.has(c) && !ESPECIALES.has(v) && v && s === show(v)))) return false;
+      vistos.add(s);
+      return true;
+    });
+  return `<div class="tinte" role="group" aria-labelledby="t-${k}"><span id="t-${k}">${l}</span><div class="cols">${usados
+    .map((c, j) => boton(c, n[c] ?? nombreColor(c), `u-${k}-${j}`))
     .join(
       '',
-    )}</div><label class="own">Otro color<input type="color" id="f-${k}" data-k="${k}" value="${/^#/.test(show(v)) ? show(v) : '#7a3b2e'}"${own ? ' data-on' : ''}></label></details>`;
+    )}</div><details class="pal" data-pal="${k}"${openPalette === k ? ' open' : ''}><summary id="pal-${k}">Más colores<i style="--c:${RUEDA}"></i></summary><div class="cols">${Object.entries(
+    n,
+  )
+    .map(([c, name]) => boton(c, name))
+    .join(
+      '',
+    )}</div><label class="own">Otro color<input type="color" id="f-${k}" data-k="${k}" value="${/^#/.test(show(v)) ? show(v) : '#7a3b2e'}"${own ? ' data-on' : ''}></label></details></div>`;
 };
 const CUEROS: Record<string, string> = {
   '#5c1a27': 'Granate',
@@ -439,12 +524,7 @@ const F = {
       v,
       {
         ...(first && { [first[0]]: first[1] }),
-        tinta: 'Tinta',
-        sangre: 'Sangre',
-        lapis: 'Lapislázuli',
-        oro: 'Oro',
-        verde: 'Verde',
-        sepia: 'Sepia',
+        ...TINTEROS,
         ...Object.fromEntries(
           ([0, 1] as const).flatMap((i) =>
             ELEMENTOS.map((id) => [PALETA[id]![i], `${SYM[id]!.name}, ${i ? 'secundario' : 'primario'}`]),
@@ -618,7 +698,7 @@ const VIEWS: Record<Vista, () => string> = {
       n = SEL().length;
     if (n > 1)
       return (
-        `<h2>${n} elementos seleccionados</h2>${alignBox(n)}<p class="note">Arrastra uno y se mueven todos.</p>` +
+        `<h2>${n} elementos seleccionados</h2>${colorDeVarios()}${alignBox(n)}<p class="note">Arrastra uno y se mueven todos.</p>` +
         `<div class="two"><button data-act="up">Traer delante</button><button data-act="down">Llevar detrás</button><button data-act="dup">Duplicar</button><button data-act="del">Eliminar</button></div>${pickBox()}`
       );
     if (!e)
@@ -634,9 +714,9 @@ const VIEWS: Record<Vista, () => string> = {
     if (e.t === 'text')
       h +=
         `<label>Escribe en español<textarea id="f-text" data-k="text">${esc(e.text)}</textarea></label>` +
+        F.col('color', 'Color de la letra', e.color) +
         F.lang('lang', 'Idioma', e.lang) +
         F.range('size', 'Tamaño', e.size, 8, 110) +
-        F.col('color', 'Color de la letra', e.color) +
         F.sel(
           'cap',
           'Iniciales grandes',
@@ -758,6 +838,20 @@ const VIEWS: Record<Vista, () => string> = {
   books: () =>
     `<h2>Tus grimorios</h2><div id="list"></div><button data-act="menu" style="width:100%">Volver al menú</button><h2>Copias</h2><div class="two"><button data-act="exp">Guardar copia</button><button data-act="imp">Abrir copia</button></div><p class="note">Todos tus grimorios se guardan solos. Guarda una copia para llevarlos a otro dispositivo.</p><h2>Créditos</h2><p class="note">Alfabetos de fantasía: Pixel Sagas (Neale Davidson), Infernal de Tenka Digi, para uso personal no comercial; gigante, Ny Stormning de Cannot Into Space Fonts. Letras legibles: Caveat, Pirata One e IM Fell English. Proyecto de aficionados, sin relación con Wizards of the Coast.</p>`,
 };
+const letras = () => P().els.filter((e) => sels.includes(e.id) && (e.t === 'text' || e.t === 'key'));
+/** Con varias cosas elegidas, un solo color para todas sus letras. */
+function colorDeVarios(): string {
+  const l = letras();
+  if (!l.length) return '';
+  const c = l[0]!.color;
+  return F.col('varios', 'Color de las letras', l.every((e) => e.color === c) ? c : '');
+}
+function tintar(c: string) {
+  for (const e of letras()) {
+    e.color = c;
+    touch(e);
+  }
+}
 function panel(t?: Vista): void {
   if (t) tab = t;
   for (const k of ['add', 'edit', 'page', 'books'] as const)
@@ -880,6 +974,7 @@ $('panel').addEventListener('input', (ev) => {
     ref = f.value as Referencia;
     return;
   }
+  if (full === 'varios') return tintar(f.value);
   const pg = full.startsWith('p.'),
     k = pg ? full.slice(2) : full,
     e = pg ? undefined : E();
@@ -949,6 +1044,11 @@ $('panel').addEventListener('click', (ev) => {
     return add(S(cx(80), cy, 80, d['sym']));
   }
   if (d['lang']) return pickLang(d['lang']);
+  if (d['col'] === 'varios') {
+    tintar(d['v']!);
+    commit();
+    return panel();
+  }
   if (d['col']) {
     const pg = d['col'].startsWith('p.'),
       e = pg ? undefined : E();
@@ -1574,7 +1674,28 @@ function pickLang(k: string) {
 /* ---------- Menú de inicio ---------- */
 let libros: Grimorio[] = [];
 /** Datos del libro nuevo mientras se prepara; null cuando se ve la lista. */
-let nuevo: { title: string; lang: string; paper: string } | null = null;
+let nuevo: { title: string; lang: string; paper: string; letra: string; adorno: string } | null = null;
+const deTapa = (campo: 'letra' | 'adorno', l: string) => {
+  const v = nuevo![campo],
+    i = inkFor(nuevo!.paper),
+    n = [
+      'oro',
+      'tinta',
+      'sangre',
+      'lapis',
+      'verde',
+      'sepia',
+      ...['fuego', 'magma', 'agua', 'rayo', 'naturaleza', 'mistico'].map((id) => PALETA[idElemento(id)]![1]),
+    ];
+  return `<div class="campo"><span>${l}</span><div class="cols">${n
+    .map(
+      (c) =>
+        `<button type="button" id="n-${campo}-${c.replace('#', '')}" data-tinta="${campo}" data-v="${c}" style="--c:${i(c)}" aria-label="${nombreColor(c)}" title="${nombreColor(c)}" aria-pressed="${c === v}"></button>`,
+    )
+    .join(
+      '',
+    )}<input type="color" id="n-${campo}" data-tinta="${campo}" value="${i(v)}" aria-label="${l}: otro color" title="Otro color"${n.includes(v) ? '' : ' data-on'}></div></div>`;
+};
 const cover = (g: Pick<Grimorio, 'pages' | 'imgs'>) => {
   ajenas = g.imgs;
   const h = mini(g.pages[0]!);
@@ -1591,10 +1712,11 @@ const covers = () => {
   }
   const v = document.getElementById('previa');
   if (v && nuevo)
-    v.innerHTML = cover({ pages: [newCover(nuevo.title || 'Mi grimorio', nuevo.lang, nuevo.paper)], imgs: {} });
+    v.innerHTML = cover({ pages: [newCover(nuevo.title || 'Mi grimorio', nuevo.lang, nuevo.paper, nuevo)], imgs: {} });
 };
 function paintMenu() {
-  const [u, ...otros] = libros;
+  const [u, ...otros] = libros,
+    foco = document.activeElement?.id;
   if (nuevo) {
     const cuero = nuevo.paper.slice(CUERO.length);
     $('inicio').innerHTML =
@@ -1604,18 +1726,19 @@ function paintMenu() {
         .slice(0, 7)
         .map(
           ([c, n]) =>
-            `<button type="button" data-cuero="${c}" style="--c:${c}" aria-label="${n}" title="${n}" aria-pressed="${c === cuero}"></button>`,
+            `<button type="button" id="n-c-${c.slice(1)}" data-cuero="${c}" style="--c:${c}" aria-label="${n}" title="${n}" aria-pressed="${c === cuero}"></button>`,
         )
         .join(
           '',
-        )}</div></div><button class="main">Crear el libro</button><button type="button" data-m="lista">Volver</button></form></div>`;
+        )}</div></div>${deTapa('letra', 'Color de las letras')}${deTapa('adorno', 'Color del círculo y los adornos')}<button class="main">Crear el libro</button><button type="button" data-m="lista">Volver</button></form></div>`;
     fit($('inicio'));
+    if (foco) document.getElementById(foco)?.focus();
   } else
     $('inicio').innerHTML = `<h1>Taller de grimorios</h1><div class="mesa">${
       u
         ? `<button class="carta" data-m="seguir"><span class="tomo" data-tapa="${u.id}"></span><b>Seguir con el último</b><span>${esc(u.title || 'Sin título')}</span><small>${cuando(u.at)}</small></button>`
         : ''
-    }<button class="carta" data-m="nuevo"><span class="tomo vacio">+</span><b>Nuevo libro</b><span>Elige título, idioma y tapa</span></button></div>${
+    }<button class="carta" data-m="nuevo"><span class="tomo vacio">+</span><b>Nuevo libro</b><span>Elige título, idioma y colores</span></button></div>${
       otros.length
         ? `<h2>Tus otros grimorios (${otros.length})</h2><div class="balda">${otros.map((g) => `<div><button class="carta" data-abre="${g.id}"><span class="tomo" data-tapa="${g.id}"></span><span>${esc(g.title || 'Sin título')}</span></button><button class="quita" data-quita="${g.id}">Borrar</button></div>`).join('')}</div>`
         : ''
@@ -1689,16 +1812,22 @@ function enter(g: Grimorio, estrena = false) {
 $('inicio').addEventListener('submit', (ev) => {
   ev.preventDefault();
   if (!nuevo) return;
-  const { lang, paper } = nuevo,
+  const { lang, paper, letra, adorno } = nuevo,
     title = nuevo.title.trim() || 'Mi grimorio',
     dentro = [newPage('portada', lang), newPage('blanca', lang)];
   for (const e of dentro[0]!.els) if (e.t === 'text' && e.text === 'Mi grimorio') e.text = title;
-  enter(bound(title, dentro, lang, paper), true);
+  enter(bound(title, dentro, lang, paper, { letra, adorno }), true);
 });
 $('inicio').addEventListener('input', (ev) => {
-  if (!nuevo || (ev.target as Element).id !== 'n-t') return;
-  nuevo.title = $i('n-t').value;
+  if (!nuevo) return;
+  const f = ev.target as HTMLInputElement,
+    tinta = f.dataset['tinta'];
+  if (f.id === 'n-t') nuevo.title = f.value;
+  else if (tinta === 'letra' || tinta === 'adorno') nuevo[tinta] = f.value;
   covers();
+});
+$('inicio').addEventListener('change', (ev) => {
+  if (nuevo && (ev.target as HTMLElement).dataset['tinta']) paintMenu();
 });
 $('inicio').addEventListener('click', (ev) => {
   const b = (ev.target as Element).closest('button');
@@ -1708,7 +1837,7 @@ $('inicio').addEventListener('click', (ev) => {
     abre = libros.find((g) => g.id === (m === 'seguir' ? libros[0]?.id : d['abre']));
   if (abre) return enter(clone(abre));
   if (m === 'nuevo') {
-    nuevo = { title: '', lang: 'pluma', paper: GRANATE };
+    nuevo = { title: '', lang: 'pluma', paper: GRANATE, letra: 'oro', adorno: 'oro' };
     paintMenu();
     if (matchMedia('(hover:hover)').matches) $('n-t').focus();
   } else if (m === 'lista') {
@@ -1718,6 +1847,9 @@ $('inicio').addEventListener('click', (ev) => {
   else if (m === 'copia') importar();
   else if (d['cuero'] && nuevo) {
     nuevo.paper = CUERO + d['cuero'];
+    paintMenu();
+  } else if ((d['tinta'] === 'letra' || d['tinta'] === 'adorno') && nuevo) {
+    nuevo[d['tinta']] = d['v']!;
     paintMenu();
   } else if (d['lang'] && nuevo)
     chooseLang(nuevo.lang, nuevo.title || 'Mi grimorio', [], false, (l) => {
