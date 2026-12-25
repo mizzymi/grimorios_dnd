@@ -24,22 +24,7 @@ import logo from './logo.webp';
 import { MESAS, pintarMesa } from './mesas';
 import { BRILLOS, CUERO, CUERO0, LIBRO, METALES, TIPOS, getPaper, inkFor, oscuro, tono, type Fondo } from './papel';
 import type { ImagenPDF, PaginaPDF } from './pdf';
-import {
-  BORDERS,
-  C,
-  PAGES,
-  S,
-  T,
-  CUERO_NUEVO,
-  PAPEL,
-  bound,
-  keyEl,
-  newCover,
-  newPage,
-  page,
-  sample,
-  uid,
-} from './plantillas';
+import { BORDERS, C, PAGES, S, T, CUERO_NUEVO, PAPEL, bound, keyEl, newCover, newPage, page, uid } from './plantillas';
 import { H, MARCO, W, bisagra, border, el, matrix, util, type Tapa } from './render';
 import type {
   Capa,
@@ -509,6 +494,27 @@ function marks(): void {
 const mini = (p: Pagina) =>
   `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">${back(p)}${p.els.map((e) => group(e, p)).join('')}</svg>`;
 const quieto = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** Deja un trabajo para cuando el navegador no tenga nada más urgente. */
+const ocioso = (f: () => void) =>
+  'requestIdleCallback' in window ? requestIdleCallback(f, { timeout: 500 }) : setTimeout(f, 50);
+/** Miniaturas por dibujar. Van de una en una, desde la página actual, para no congelar la web al abrir un libro largo. */
+const porDibujar = new Map<HTMLElement, { p: Pagina; clave: string }>();
+let dibujando = false;
+function miniaturas() {
+  if (dibujando || !porDibujar.size) return;
+  dibujando = true;
+  ocioso(() => {
+    dibujando = false;
+    if (!porDibujar.size) return;
+    const lejos = (b: HTMLElement) => Math.abs(Number(b.dataset['p']) - cur),
+      b = [...porDibujar.keys()].reduce((a, c) => (lejos(c) < lejos(a) ? c : a)),
+      { p, clave } = porDibujar.get(b)!;
+    porDibujar.delete(b);
+    b.innerHTML = mini(p);
+    puesto.set(b, clave);
+    miniaturas();
+  });
+}
 let st = 0,
   arrastrando = false; // con una miniatura en el aire no se rehace la tira
 const strip = (now = false) => {
@@ -521,6 +527,7 @@ const strip = (now = false) => {
         fin = t.querySelector('.plus'),
         // Todo lo que decide el dibujo de una miniatura, además de la propia página
         comun = [tanda, G.pages[0]!.paper, read].join();
+      porDibujar.clear();
       G.pages.forEach((p, i) => {
         const b = hay.get(p.id) ?? document.createElement('button'),
           n = nombre(G.pages, i);
@@ -533,10 +540,8 @@ const strip = (now = false) => {
         if (i === cur) b.setAttribute('aria-current', 'page');
         else b.removeAttribute('aria-current');
         const clave = JSON.stringify([comun, tapaDe(p), p]);
-        if (puesto.get(b) !== clave) {
-          b.innerHTML = mini(p);
-          puesto.set(b, clave);
-        }
+        b.style.background = tono(p.paper);
+        if (puesto.get(b) !== clave) porDibujar.set(b, { p, clave });
         if (t.children[i] !== b) t.insertBefore(b, t.children[i] ?? null);
       });
       for (const b of hay.values()) b.remove();
@@ -550,6 +555,7 @@ const strip = (now = false) => {
         inline: 'nearest',
         behavior: quieto() ? 'auto' : 'smooth',
       });
+      miniaturas();
     },
     now ? 0 : 350,
   );
@@ -1254,11 +1260,10 @@ function panel(t?: Vista): void {
   fit();
   if (tab === 'mesa') void muestrasDeMesa();
 }
-function open(g: Grimorio) {
+function open(g: Grimorio, pag: 0 | 1) {
   paso?.acabar();
   G = upgrade(g);
-  abierta = 1;
-  cur = 1;
+  abierta = cur = pag;
   sels = [];
   varios = false;
   undo = [];
@@ -1902,7 +1907,10 @@ function pegar(datos: string): boolean {
   const caja = union(es.map(bounds)),
     [x, w] = util(tapaDe(P())),
     dx = Math.max(x - caja[0], Math.min(0, x + w - caja[2]));
-  for (const e of es) e.x += dx;
+  for (const e of es) {
+    e.id = uid();
+    e.x += dx;
+  }
   while (es.some((e) => L.some((o) => o.t === e.t && Math.abs(o.x - e.x) < 1 && Math.abs(o.y - e.y) < 1)))
     for (const e of es) {
       e.x += 16;
@@ -2305,7 +2313,7 @@ async function showMenu() {
     // Si ya se había abierto uno y en la cuenta hay una versión más nueva, se cambia, salvo que se haya tocado.
     const g = $('inicio').hidden && !undo.length && !timer ? libros.find((x) => x.id === G.id && x.at > G.at) : null;
     if (g) {
-      open(clone(g));
+      open(clone(g), 1);
       panel();
     }
     if (!$('inicio').hidden && !nuevo) paintMenu();
@@ -2330,32 +2338,35 @@ const alfabetosDe = (g: Grimorio) => [
   ]),
 ];
 /** Último libro que se ha pedido abrir. */
-let entrando: Grimorio | null = null;
+let entrando: object | null = null;
+/** El libro de ejemplo, que solo se descarga si hace falta. */
+const ejemplo = async () => clean((await import('./ejemplo.json')).default);
 /** Entra en un libro: aparece cerrado y se abre por donde se dejó. */
-async function enter(g: Grimorio, estrena = false) {
-  entrando = g;
+async function enter(libro: Grimorio | (() => Promise<Grimorio>), estrena = false) {
+  const turno = (entrando = {});
+  let g: Grimorio;
   $('inicio').setAttribute('aria-busy', 'true');
   try {
+    g = typeof libro === 'function' ? await libro() : libro;
     await cargar(alfabetosDe(g));
   } catch (e) {
     console.error(e);
-    if (entrando === g) toast('No se han podido descargar las letras. Revisa la conexión y vuelve a intentarlo.');
+    if (entrando === turno) toast('No se ha podido descargar el libro. Revisa la conexión y vuelve a intentarlo.');
     return;
   } finally {
-    if (entrando === g) $('inicio').removeAttribute('aria-busy');
+    if (entrando === turno) $('inicio').removeAttribute('aria-busy');
   }
-  if (entrando !== g) return;
+  if (entrando !== turno) return;
   const pag = Math.max(1, marcapaginas(g.id) ?? g.pag ?? 1);
   $('inicio').hidden = true;
   document.querySelector('header')!.inert = document.querySelector('main')!.inert = false;
   document.body.classList.toggle('plegado', movil());
-  open(g);
+  const directo = quieto();
+  // Con animación solo hace falta dibujar la portada, que se abre después
+  open(g, directo ? 1 : 0);
   if (estrena) save();
   panel('add');
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return go(pag);
-  cur = 0;
-  abierta = 0;
-  draw();
+  if (directo) return go(pag);
   setTimeout(() => {
     if (G === g && cur === 0 && !paso) go(pag);
   }, 650);
@@ -2396,7 +2407,7 @@ $('inicio').addEventListener('click', (ev) => {
   } else if (m === 'lista') {
     nuevo = null;
     paintMenu();
-  } else if (m === 'ejemplo') void enter(sample(), true);
+  } else if (m === 'ejemplo') void enter(ejemplo, true);
   else if (m === 'copia') importar();
   else if (d['cuero'] && nuevo) {
     nuevo.paper = CUERO + d['cuero'];
@@ -2533,9 +2544,9 @@ $('menu').onclick = $('menu2').onclick = () => void showMenu();
 
 /* ---------- Arranque ---------- */
 // Con el menú ya a la vista, se adelantan las letras que harán falta al abrir el último libro o empezar uno.
-const ocioso = window.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 200));
 void showMenu().then(() =>
-  ocioso(
-    () => void cargar(libros[0] ? alfabetosDe(libros[0]) : ['pluma', 'tallado', 'gotica', 'mano']).catch(() => {}),
-  ),
+  ocioso(() => {
+    const letras = libros[0] ? alfabetosDe(libros[0]) : ['pluma', 'tallado', 'gotica', 'mano'];
+    void Promise.all([cargar(letras), !libros[0] && import('./ejemplo.json')]).catch(() => {});
+  }),
 );

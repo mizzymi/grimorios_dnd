@@ -29,6 +29,8 @@ Con ella se escriben la dirección canónica, las imágenes para compartir (`pub
 - Cada alfabeto se descarga la primera vez que hace falta. Si un dibujo se pide antes de que lleguen sus letras, sale vacío y se repinta solo.
 - Los botones de los símbolos usan versiones pequeñas que se generan al compilar.
 - Los fondos de papel se pintan en un hilo aparte.
+- El libro de ejemplo (`src/ejemplo.json`) se descarga aparte del código inicial.
+- Las miniaturas se dibujan de una en una, desde la página actual, para que un libro largo no congele la web al abrirlo.
 
 ## Cómo está organizado
 
@@ -48,6 +50,7 @@ Con ella se escriben la dirección canónica, las imágenes para compartir (`pub
 | `src/mesas.ts`          | Las mesas de fondo                                              |
 | `src/art.ts`            | Geometría y figuras                                             |
 | `src/elementos.ts`      | Los símbolos (los 13 elementos) y su versión a una tinta        |
+| `src/ejemplo.json`      | El libro de ejemplo, como sale de «Guardar copia»               |
 | `src/simbolos/`         | Una imagen `.webp` por símbolo, y el sello arcano               |
 | `src/papel.ts`          | Fondos de papel, tintas y metales                               |
 | `src/pdf.ts`            | Escritor de PDF vectorial                                       |

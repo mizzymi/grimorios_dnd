@@ -267,5 +267,3 @@ export const bound = (
   ...book(title, [newCover(title, lang, paper, tintas), ...inside, newBack(lang, paper, tintas)]),
   lang,
 });
-export const sample = () =>
-  bound('Libro de las escamas', [newPage('conjuro'), newPage('circulo'), newPage('sello'), newPage('clave')]);
