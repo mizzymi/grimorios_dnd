@@ -29,6 +29,16 @@ for (const [archivo, name, w, h] of LISTA) {
   SYM[idElemento(archivo)] = { name, group: 'Elementos', w: 100, h: (100 * h) / w, img };
 }
 
+/** El sello de lacre que hace oficial un libro. No sale entre los símbolos ni lo usan los círculos. */
+export const SELLO = 'sello-arcano';
+SYM[SELLO] = {
+  name: 'Sello arcano',
+  group: 'Sellos',
+  w: 100,
+  h: (100 * 652) / 640,
+  img: FOTOS['./simbolos/sello.webp']!,
+};
+
 /** Colores principales de cada símbolo, tomados de su dibujo: [primario, secundario]. */
 export const PALETA: Partial<Record<string, [string, string]>> = Object.fromEntries(
   LISTA.map(([archivo, , , , a, b]) => [idElemento(archivo), [a, b]]),
