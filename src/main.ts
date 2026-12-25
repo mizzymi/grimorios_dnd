@@ -7,7 +7,17 @@ import { SYM } from './art';
 import { desgaste } from './desgaste';
 import { destino } from './destino';
 import { elementosDe } from './sentido';
-import { DEL_SIMBOLO, ELEMENTOS, ORIGINAL, PALETA, claveImagen, getPixels, imageUrl, type Pixeles } from './elementos';
+import {
+  DEL_SIMBOLO,
+  ELEMENTOS,
+  ORIGINAL,
+  PALETA,
+  SELLO,
+  claveImagen,
+  getPixels,
+  imageUrl,
+  type Pixeles,
+} from './elementos';
 import { FALL, alfabeto, variante } from './letras';
 import { HUECO, apertura, esTapa, lados, nombre, vecina } from './libro';
 import { MESAS, pintarMesa } from './mesas';
@@ -261,7 +271,53 @@ function side(c: HTMLElement, i: number | null) {
   });
   for (const g of hay.values()) g.remove();
 }
+const esSello = (e: Elemento) => e.t === 'sym' && e.sym === SELLO;
+/** El sello del libro, si es oficial. */
+const lacre = () => G.pages[1]?.els.find(esSello);
+/** Hay un solo sello y va en la primera página, aunque las páginas cambien de orden. */
+function asentarSello() {
+  const [s, ...mas] = G.pages.flatMap((p) => p.els.filter(esSello));
+  if (!s || (!mas.length && lacre())) return;
+  for (const p of G.pages) if (p.els.some(esSello)) p.els = p.els.filter((e) => !esSello(e));
+  G.pages[1]!.els.push(s);
+}
+const selloBox = () =>
+  `<h2>Sello arcano</h2><div class="lacre${lacre() ? ' puesto' : ''}"><img src="${SYM[SELLO]!.mini}" alt=""><div><p>${
+    lacre()
+      ? '<b>Este libro es oficial.</b> Lleva el sello en la primera página.'
+      : 'Séllalo en la primera página para que este libro sea oficial.'
+  }</p><button data-act="${lacre() ? 'quitasello' : 'sella'}"${lacre() ? '' : ' class="main"'}>${lacre() ? 'Quitar el sello' : 'Hacer oficial'}</button></div></div>`;
+/** Estampa el sello abajo a la derecha de la primera página. */
+function estampar() {
+  const w = 190;
+  G.pages[1]!.els.push(S(W - 80 - w, H - 90 - w, w, SELLO, { rot: -8 }));
+  if (cur !== 1) go(1);
+  else {
+    draw();
+    panel();
+  }
+  const s = lacre()!,
+    g = hojas[Math.max(0, vista().indexOf(1))]!.querySelector(`[data-id="${s.id}"]`);
+  if (g && !paso && !quieto()) {
+    const h = el(s, (c) => c, read).h,
+      m = matrix(s, h),
+      en = (k: number) => {
+        const [x, y] = [(s.w * (1 - k)) / 2, (h * (1 - k)) / 2];
+        return `matrix(${[m[0] * k, m[1] * k, m[2] * k, m[3] * k, m[4] + m[0] * x + m[2] * y, m[5] + m[1] * x + m[3] * y].join()})`;
+      };
+    g.animate(
+      [
+        { transform: en(1.7), opacity: 0 },
+        { transform: en(0.95), opacity: 1, offset: 0.7 },
+        { transform: en(1), opacity: 1 },
+      ],
+      { duration: 420, easing: 'ease-in' },
+    );
+  }
+  toast('Sello puesto: tu libro ya es oficial.');
+}
 function draw(): void {
+  asentarSello();
   seal();
   if (!svg) {
     $('stage').innerHTML =
@@ -560,7 +616,7 @@ const opts = (o: Record<string, string>, v?: string | number) =>
 type Grupos = Record<string, Record<string, string>>;
 const symOpts = (v: string) => {
   const g: Grupos = {};
-  for (const [k, s] of Object.entries(SYM)) (g[s.group] ??= {})[k] = s.name;
+  for (const k of ELEMENTOS) (g[SYM[k]!.group] ??= {})[k] = SYM[k]!.name;
   return Object.entries(g)
     .map(([n, o]) => `<optgroup label="${esc(n)}">${opts(o, v)}</optgroup>`)
     .join('');
@@ -796,7 +852,10 @@ const symGrid = () => {
         .replace(/[\u0300-\u036f]/g, '')
         .toLowerCase(),
     f = n(q);
-  for (const [k, s] of Object.entries(SYM)) if (n(s.name + ' ' + s.group).includes(f)) (g[s.group] ??= []).push(k);
+  for (const k of ELEMENTOS) {
+    const s = SYM[k]!;
+    if (n(s.name + ' ' + s.group).includes(f)) (g[s.group] ??= []).push(k);
+  }
   return (
     Object.entries(g)
       .map(
@@ -888,6 +947,7 @@ const VIEWS: Record<Vista, () => string> = {
     .join('')}</div>
       <h2>Círculos mágicos</h2><div class="circ propio"><button data-circ="1">${(icons[G.lang] ??= circIcon())}Círculo ${esc(alfabeto(G.lang).group.toLowerCase())}</button></div><p class="note">Cada idioma tiene su propia forma, y lo que escribas en el círculo cambia los detalles.</p>
       <h2>Símbolos</h2><input id="buscar" type="search" placeholder="Buscar: fuego, rayo, sombra…" aria-label="Buscar símbolo" value="${esc(q)}"><div id="symgrid">${symGrid()}</div>
+      ${selloBox()}
       <h2>Tus dibujos</h2><button data-act="img">Subir una imagen</button><p class="note">Los dibujos con fondo blanco se funden con el pergamino.</p>`,
   edit: () => {
     const e = E(),
@@ -906,7 +966,7 @@ const VIEWS: Record<Vista, () => string> = {
               .join('')}</div>`
           : '<p class="note">Esta página está vacía. Añade un texto, un círculo o un símbolo.</p>'
       }`;
-    let h = `<h2>${NAMES[e.t]}</h2>`;
+    let h = `<h2>${esSello(e) ? 'Sello arcano' : NAMES[e.t]}</h2>`;
     if (e.t === 'text')
       h +=
         `<label>Escribe en español<textarea id="f-text" data-k="text">${esc(e.text)}</textarea></label>` +
@@ -934,7 +994,11 @@ const VIEWS: Record<Vista, () => string> = {
           : F.chk('tr', 'Traducción pequeña debajo', e.tr) +
             F.chk('ul', 'Subrayado', e.ul) +
             F.chk('wob', 'Pulso de escribano', e.wob));
-    if (e.t === 'sym')
+    if (esSello(e))
+      h +=
+        '<p class="note">Hace oficial el libro. Va siempre en la primera página, donde puedes moverlo y girarlo.</p>' +
+        F.range('w', 'Tamaño', Math.round(e.w), 80, 400);
+    else if (e.t === 'sym')
       h +=
         F.sel('sym', 'Símbolo', symOpts(e.sym)) +
         F.range('w', 'Tamaño', Math.round(e.w), 12, 290) +
@@ -972,7 +1036,7 @@ const VIEWS: Record<Vista, () => string> = {
       tintaBox(e) +
       F.range('rot', 'Giro', Math.round(e.rot), -180, 180, 1, '°') +
       alignBox(1) +
-      `<div class="two"><button data-act="up">Traer delante</button><button data-act="down">Llevar detrás</button><button data-act="copiar">Copiar</button><button data-act="cortar">Cortar</button><button data-act="dup">Duplicar</button><button data-act="del">Eliminar</button></div>` +
+      `<div class="two"><button data-act="up">Traer delante</button><button data-act="down">Llevar detrás</button>${esSello(e) ? '' : '<button data-act="copiar">Copiar</button><button data-act="cortar">Cortar</button><button data-act="dup">Duplicar</button>'}<button data-act="del">Eliminar</button></div>` +
       pickBox()
     );
   },
@@ -1010,6 +1074,7 @@ const VIEWS: Record<Vista, () => string> = {
       (tapa
         ? `<button data-act="tapas" style="width:100%">Igualar ${cur ? 'la portada' : 'la contraportada'} a esta</button><p class="note">Copia el material, el marco y sus colores. Los textos y dibujos no cambian.</p>`
         : `<div class="two"><button data-act="pleft"${cur > 1 ? '' : ' disabled'}>Mover atrás</button><button data-act="pright"${cur < G.pages.length - 2 ? '' : ' disabled'}>Mover adelante</button><button data-act="pdup">Duplicar</button><button data-act="pdel"${G.pages.length > 3 ? '' : ' disabled'}>Eliminar página</button></div>`) +
+      selloBox() +
       `<h2>Añadir página</h2><div class="two">${Object.entries(PAGES)
         .map(([k, [n]]) => `<button data-page="${k}">${n}</button>`)
         .join('')}</div>`
@@ -1424,14 +1489,25 @@ function act(a: string): void {
   }
   if (a === 'copiar' || a === 'cortar') return deBoton(a);
   if (a === 'pegar') return void pegar(porta);
+  if (a === 'sella') {
+    if (!lacre()) estampar();
+    return commit();
+  }
+  if (a === 'quitasello') {
+    G.pages[1]!.els = G.pages[1]!.els.filter((x) => !esSello(x));
+    sels = SEL().map((x) => x.id);
+    draw();
+    panel();
+    return commit();
+  }
   if (a === 'todo') return pickAll(L.map((x) => x.id));
   if (a === 'del' && es.length) {
     p.els = rest;
     sels = [];
     draw();
     panel();
-  } else if (a === 'dup' && es.length) {
-    const n = es.map((x) => ({ ...clone(x), id: uid(), x: x.x + 16, y: x.y + 16 }));
+  } else if (a === 'dup' && es.some((x) => !esSello(x))) {
+    const n = es.filter((x) => !esSello(x)).map((x) => ({ ...clone(x), id: uid(), x: x.x + 16, y: x.y + 16 }));
     L.push(...n);
     draw();
     pickAll(n.map((x) => x.id));
@@ -1451,10 +1527,17 @@ function act(a: string): void {
     e.seed++;
     touch(e);
   } else if (a === 'pdup') {
-    G.pages.splice(cur + 1, 0, { ...clone(p), id: uid(), els: p.els.map((x) => ({ ...clone(x), id: uid() })) });
+    G.pages.splice(cur + 1, 0, {
+      ...clone(p),
+      id: uid(),
+      els: p.els.filter((x) => !esSello(x)).map((x) => ({ ...clone(x), id: uid() })),
+    });
     go(cur + 1);
   } else if (a === 'pdel') {
     G.pages.splice(cur, 1);
+    // Quitar la primera página no le quita el sello al libro
+    const s = p.els.find(esSello);
+    if (s) G.pages[1]!.els.push(s);
     go(Math.min(cur, G.pages.length - 2));
     toast('Página eliminada. Puedes deshacerlo.');
   } else if (a === 'tapas') {
@@ -1810,7 +1893,7 @@ function pegar(datos: string): boolean {
   } catch {
     return false;
   }
-  const es = g.pages[0]!.els,
+  const es = g.pages[0]!.els.filter((e) => !esSello(e)),
     L = P().els;
   if (!es.length) return false;
   Object.assign(G.imgs, g.imgs);
@@ -1831,9 +1914,17 @@ function pegar(datos: string): boolean {
   commit();
   return true;
 }
+/** Deja elegido solo lo que se puede copiar: el sello es único y se queda en su página. */
+function sinSello(): boolean {
+  const es = SEL(),
+    ok = es.filter((e) => !esSello(e));
+  if (es.length && !ok.length) toast('El sello es único: no se puede copiar ni cortar.');
+  else if (ok.length < es.length) pickAll(ok.map((e) => e.id));
+  return !!ok.length;
+}
 /** Desde un botón no llega el portapapeles, así que se le pide al navegador que copie. */
 function deBoton(a: 'copiar' | 'cortar') {
-  if (!SEL().length) return;
+  if (!sinSello()) return;
   copiar();
   document.execCommand('copy');
   if (a === 'cortar') act('del');
@@ -1860,6 +1951,7 @@ for (const k of ['copy', 'cut'] as const)
     if (f && (k === 'cut' || f.id !== 'f-text' || f.selectionStart !== f.selectionEnd)) return;
     if (!f && String(getSelection())) return;
     ev.preventDefault();
+    if (!sinSello()) return;
     ev.clipboardData.setData('text/plain', copiar());
     ev.clipboardData.setData(MIO, porta);
     if (k === 'cut') act('del');

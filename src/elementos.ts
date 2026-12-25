@@ -29,13 +29,25 @@ const MINIS = import.meta.glob<string>('./simbolos/*.webp', {
 /** El prefijo distingue estos ids de los de la primera versión, que ya no existen. */
 export const idElemento = (archivo: string) => 'el-' + archivo;
 export const ELEMENTOS = LISTA.map(([archivo]) => idElemento(archivo));
-for (const [archivo, name, w, h] of LISTA) {
+function imagenes(archivo: string) {
   const img = FOTOS[`./simbolos/${archivo}.webp`],
     // En la versión de un solo archivo no hay reducidas: se reutiliza la grande.
     mini = import.meta.env.MODE === 'unico' ? img : MINIS[`./simbolos/${archivo}.webp`];
   if (!img || !mini) throw new Error('Falta la imagen del símbolo ' + archivo);
-  SYM[idElemento(archivo)] = { name, group: 'Elementos', w: 100, h: (100 * h) / w, img, mini };
+  return { img, mini };
 }
+for (const [archivo, name, w, h] of LISTA)
+  SYM[idElemento(archivo)] = { name, group: 'Elementos', w: 100, h: (100 * h) / w, ...imagenes(archivo) };
+
+/** El sello de lacre que hace oficial un libro. No sale entre los símbolos ni lo usan los círculos. */
+export const SELLO = 'sello-arcano';
+SYM[SELLO] = {
+  name: 'Sello arcano',
+  group: 'Sellos',
+  w: 100,
+  h: (100 * 652) / 640,
+  ...imagenes('sello'),
+};
 
 /** Colores principales de cada símbolo, tomados de su dibujo: [primario, secundario]. */
 export const PALETA: Partial<Record<string, [string, string]>> = Object.fromEntries(

@@ -360,6 +360,23 @@ input[type='range']::-moz-range-thumb {
   transform: translateY(-2px);
   border-color: #fff0c2;
 }
+.lacre {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  margin-bottom: 14px;
+}
+.lacre img {
+  width: 96px;
+  flex: none;
+  opacity: 0.55;
+}
+.lacre.puesto img {
+  opacity: 1;
+}
+.lacre p {
+  margin: 0 0 10px;
+}
 .syms img {
   display: block;
   height: 112px;
