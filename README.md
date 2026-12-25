@@ -14,24 +14,27 @@ npm run build    # comprueba los tipos y genera dist/
 
 ## Cómo está organizado
 
-| Archivo                 | Qué hace                                                         |
-| ----------------------- | ---------------------------------------------------------------- |
-| `src/alinear.ts`        | Alinear, repartir y el imán de las guías                         |
-| `src/libro.ts`          | Portada, contraportada y qué dos páginas se ven juntas           |
-| `src/nube.ts`           | Copia de los libros en la cuenta, solo dentro de claude.ai       |
-| `src/main.ts`           | Editor: panel, arrastre, historial y descargas                   |
-| `src/plantillas.ts`     | Elementos nuevos y páginas ya montadas                           |
-| `src/render.ts`         | Convierte textos, círculos y marcos en trazados                  |
-| `src/circulos.ts`       | Círculos generados: clásico, caligráfico, sangriento y quebrado  |
-| `src/circulosIdioma.ts` | La forma de círculo propia de cada idioma                        |
-| `src/destino.ts`        | Lo que el texto de un círculo decide: semilla, símbolos y estilo |
-| `src/art.ts`            | Geometría y figuras                                              |
-| `src/elementos.ts`      | Los símbolos (los 13 elementos) y su versión a una tinta         |
-| `src/simbolos/`         | Una imagen `.webp` por símbolo                                   |
-| `src/papel.ts`          | Fondos de papel y tintas                                         |
-| `src/pdf.ts`            | Escritor de PDF vectorial                                        |
-| `src/almacen.ts`        | Guardado en el navegador y copias                                |
-| `src/alfabetos/`        | Un `.json` por alfabeto                                          |
+| Archivo                 | Qué hace                                                   |
+| ----------------------- | ---------------------------------------------------------- |
+| `src/alinear.ts`        | Alinear, repartir y el imán de las guías                   |
+| `src/libro.ts`          | Portada, contraportada y qué dos páginas se ven juntas     |
+| `src/nube.ts`           | Copia de los libros en la cuenta, solo dentro de claude.ai |
+| `src/main.ts`           | Editor: panel, arrastre, historial y descargas             |
+| `src/plantillas.ts`     | Elementos nuevos y páginas ya montadas                     |
+| `src/render.ts`         | Convierte textos, círculos y marcos en trazados            |
+| `src/circulos.ts`       | Trazos de los círculos y el círculo del dracónico          |
+| `src/circulosIdioma.ts` | La forma de círculo propia de cada idioma                  |
+| `src/destino.ts`        | Lo que el texto de un círculo decide: semilla y símbolos   |
+| `src/sentido.ts`        | De qué elemento habla un texto                             |
+| `src/desgaste.ts`       | Recorte de la tinta gastada                                |
+| `src/mesas.ts`          | Las mesas de fondo                                         |
+| `src/art.ts`            | Geometría y figuras                                        |
+| `src/elementos.ts`      | Los símbolos (los 13 elementos) y su versión a una tinta   |
+| `src/simbolos/`         | Una imagen `.webp` por símbolo                             |
+| `src/papel.ts`          | Fondos de papel, tintas y metales                          |
+| `src/pdf.ts`            | Escritor de PDF vectorial                                  |
+| `src/almacen.ts`        | Guardado en el navegador y copias                          |
+| `src/alfabetos/`        | Un `.json` por alfabeto                                    |
 
 ## Añadir un idioma
 
@@ -40,7 +43,7 @@ npm run build    # comprueba los tipos y genera dist/
 
 Con eso ya aparece en el selector. En `HABLANTES`, en el mismo archivo, se dice quién lo habla.
 
-Para darle su propio círculo mágico, añade una función en `src/circulosIdioma.ts` y apúntala en `POR_IDIOMA`; si no, usa las formas del dracónico (clásico, caligráfico, sangriento o quebrado, según el texto).
+Para darle su propio círculo mágico, añade una función en `src/circulosIdioma.ts` y apúntala en `POR_IDIOMA`; si no, usa el del común.
 
 Los textos se transcriben letra a letra; no se traducen a un vocabulario inventado.
 
@@ -48,7 +51,7 @@ Los textos se transcriben letra a letra; no se traducen a un vocabulario inventa
 
 1. Guarda la imagen, con fondo transparente y recortada al dibujo, en `src/simbolos/<nombre>.webp` (unos 860 px de alto).
 2. Apúntala en `LISTA`, en `src/elementos.ts`, con su nombre, su tamaño y sus dos colores principales (los usan los círculos).
-3. Si quieres que los círculos la usen al leer ciertas palabras, añade esas palabras en `LLAMADAS`, en `src/destino.ts`.
+3. Si quieres que los círculos la usen al leer ciertas palabras, añade esas palabras en `PALABRAS`, en `src/sentido.ts`.
 
 ## Créditos y licencias
 

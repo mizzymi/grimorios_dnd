@@ -14,7 +14,7 @@ const LISTA: [archivo: string, nombre: string, ancho: number, alto: number, prim
   ['naturaleza', 'Naturaleza', 283, 860, '#61673e', '#a0a772'],
   ['luz', 'Luz', 310, 860, '#745c38', '#e2b563'],
   ['sombra', 'Sombra', 293, 860, '#4a353b', '#765861'],
-  ['celestial', 'Celestial', 383, 860, '#413b61', '#8e764a'],
+  ['celestial', 'Celestial', 277, 860, '#453b7c', '#b8935a'],
   ['mistico', 'Místico', 297, 860, '#5f4e6e', '#9e8cae'],
   ['neutral', 'Neutral', 322, 860, '#3b3834', '#8a847e'],
 ];

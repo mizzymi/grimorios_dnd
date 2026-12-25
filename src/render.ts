@@ -1,14 +1,28 @@
 // Convierte los elementos de una página en capas de trazado. Lo usan la pantalla y el PDF.
-import { FIG, SYM, TAU, braid, cir, hash, place, poly, r2, ring, rng, sphere, star, tf } from './art';
-import { A_PINCEL, generado } from './circulos';
-import { POR_IDIOMA } from './circulosIdioma';
+import { TAU, braid, cir, hash, place, poly, r2, ring, rng, star, tf } from './art';
+import { brush, seg } from './circulos';
+import { trazador } from './circulosIdioma';
 import { destino } from './destino';
-import { DEL_SIMBOLO, ORIGINAL, PALETA } from './elementos';
-import { FALL, adv, alfabeto, around, glyph, moveLayer, mul, space, stamp, symH, symLayers } from './letras';
-import type { Caja, Capa, Dibujo, ElCirculo, ElClave, ElTexto, Elemento, Matriz, Pagina, Punto, Tinta } from './tipos';
+import { DEL_SIMBOLO, PALETA } from './elementos';
+import { FALL, adv, alfabeto, glyph, moveLayer, mul, space, symH, symLayers } from './letras';
+import type {
+  Caja,
+  Capa,
+  Dibujo,
+  ElCirculo,
+  ElClave,
+  ElTexto,
+  Elemento,
+  Marcado,
+  Matriz,
+  Pagina,
+  Punto,
+  Tinta,
+} from './tipos';
 
 /** Tamaño de página en puntos (A4). */
 export const W = 595;
+const ANCHO = W;
 export const H = 842;
 
 // Nudo que remata el marco de trenza.
@@ -17,8 +31,10 @@ const TRIQUETA =
   cir(50, 54, 24);
 
 type Signo = [letra: string, ancho: number];
+/** Letra con su ancho y su sitio en el texto. */
+type Puesta = [letra: string, ancho: number, sitio: number];
 interface Fila {
-  line: Signo[];
+  line: Puesta[];
   lw: number;
   start: boolean;
 }
@@ -41,13 +57,19 @@ function text(e: ElTexto, ink: Tinta, read: boolean): Dibujo {
     }
     return w;
   };
+  let pos = 0;
   for (const para of e.text.split('\n')) {
     if (e.cap === 2 && para.trim()) first = true;
     const from = lines.length;
-    let line: Signo[] = [],
+    let line: Puesta[] = [],
       lw = 0;
-    for (const word of para.split(/ +/)) {
-      const cs = [...word].map((ch): Signo => [ch, cw(ch)]),
+    for (const m of para.matchAll(/[^ ]+/g)) {
+      let en = pos + m.index;
+      const cs = [...m[0]].map((ch): Puesta => {
+          const c: Puesta = [ch, cw(ch), en];
+          en += ch.length;
+          return c;
+        }),
         ww = cs.reduce((s, c) => s + c[1], 0);
       const sp = space(lang) * k;
       if (line.length && lw + sp + ww > e.w) {
@@ -56,7 +78,7 @@ function text(e: ElTexto, ink: Tinta, read: boolean): Dibujo {
         lw = 0;
       }
       if (line.length) {
-        line.push([' ', sp]);
+        line.push([' ', sp, pos + m.index - 1]);
         lw += sp;
       }
       for (const c of cs) {
@@ -70,9 +92,11 @@ function text(e: ElTexto, ink: Tinta, read: boolean): Dibujo {
         lw += c[1];
       }
     }
+    pos += para.length + 1;
     lines.push({ line, lw, start: false });
     lines[from]!.start = true;
   }
+  const marcas = marcador(e, ink);
   let d = '',
     cap = '',
     ul = '',
@@ -87,6 +111,7 @@ function text(e: ElTexto, ink: Tinta, read: boolean): Dibujo {
     const x0 = e.align === 'center' ? (e.w - lw) / 2 : e.align === 'right' ? e.w - lw : 0,
       by = y + lh / 2 + e.size * 0.28;
     let x = x0;
+    marcas.fila(line, x0, by - e.size * 0.36, false);
     for (const [ch, w] of line) {
       const g = ch !== ' ' && glyph(lang, ch);
       if (g) {
@@ -107,8 +132,9 @@ function text(e: ElTexto, ink: Tinta, read: boolean): Dibujo {
     }
     y += lh;
   }
-  const layers: Capa[] = [{ d, fill: ink(e.color) }];
+  const layers: Capa[] = [...marcas.debajo, { d, fill: ink(e.color) }];
   if (cap) layers.push({ d: cap, fill: ink(e.capColor) });
+  layers.push(...marcas.encima);
   if (ul) layers.push({ d: ul, stroke: ink(e.ulColor), lw: Math.max(0.8, e.size * 0.05) });
   if (e.tr && !read && alfabeto(e.lang).magic) {
     const t = text(
@@ -122,6 +148,7 @@ function text(e: ElTexto, ink: Tinta, read: boolean): Dibujo {
         cap: 0,
         ul: 0,
         tr: 0,
+        marcas: [],
       },
       ink,
       false,
@@ -136,31 +163,133 @@ function text(e: ElTexto, ink: Tinta, read: boolean): Dibujo {
 function column(e: ElTexto, lang: string, ink: Tinta): Dibujo {
   const k = e.size / 1000,
     st = e.size * (e.lh || 1.4) * 0.8,
-    cw = e.size * 1.25;
+    cw = e.size * 1.25,
+    marcas = marcador(e, ink);
   let d = '',
     cap = '',
-    max = 0;
+    max = 0,
+    pos = 0;
   e.text.split('\n').forEach((para, i) => {
-    let y = 0;
+    let y = 0,
+      en = pos;
+    const fila: Puesta[] = [];
     [...para].forEach((ch, j) => {
-      if (ch === ' ') {
-        y += st * 0.6;
-        return;
-      }
-      const g = glyph(lang, ch);
-      if (!g) return;
-      const big = e.cap && j === 0 && (e.cap === 2 || i === 0),
+      const g = ch === ' ' ? null : glyph(lang, ch),
+        big = !!g && !!e.cap && j === 0 && (e.cap === 2 || i === 0),
         s = big ? 1.7 : 1,
-        t = tf(g.d, [k * s, 0, 0, k * s, cw * (i + 0.5) - (g.w * k * s) / 2, y + st * s * 0.5 + 0.28 * e.size * s]);
-      if (big) cap += t;
-      else d += t;
-      y += st * s;
+        alto = ch === ' ' ? st * 0.6 : g ? st * s : 0;
+      if (g) {
+        const t = tf(g.d, [
+          k * s,
+          0,
+          0,
+          k * s,
+          cw * (i + 0.5) - (g.w * k * s) / 2,
+          y + st * s * 0.5 + 0.28 * e.size * s,
+        ]);
+        if (big) cap += t;
+        else d += t;
+      }
+      fila.push([ch, alto, en]);
+      en += ch.length;
+      y += alto;
     });
+    marcas.fila(fila, 0, cw * (i + 0.5), true);
+    pos += para.length + 1;
     max = Math.max(max, y);
   });
-  const layers: Capa[] = [{ d, fill: ink(e.color) }];
+  const layers: Capa[] = [...marcas.debajo, { d, fill: ink(e.color) }];
   if (cap) layers.push({ d: cap, fill: ink(e.capColor) });
-  return { layers, w: e.w, h: Math.max(max, e.size) };
+  return { layers: layers.concat(marcas.encima), w: e.w, h: Math.max(max, e.size) };
+}
+
+/** Rotuladores y lápices sobre palabras sueltas. El fluorescente va debajo de la letra; lo demás, encima. */
+function marcador(e: ElTexto, ink: Tinta) {
+  const debajo: Capa[] = [],
+    encima: Capa[] = [],
+    S = e.size,
+    noche = parseInt(ink('tinta').slice(1, 3), 16) > 128;
+  // (a, b) a lo largo del renglón y (c) a lo ancho; en columna se cambian
+  const tramo = (m: Marcado, a: number, b: number, c: number, vert: boolean, n: number) => {
+    const R = rng(hash(e.id + m.a + m.k + n)),
+      j = (h: number) => (R() - 0.5) * h * S,
+      p = (u: number, v: number): Punto => (vert ? [c - v, u] : [u, c + v]),
+      medio = vert ? S * 0.62 : S * 0.56,
+      color = ink(m.color),
+      lw = Math.max(0.9, S * 0.06),
+      raya = (q: Punto[]) =>
+        `M${q[0]!.map(r2).join(' ')}` +
+        q
+          .slice(1)
+          .map((z, i) => {
+            const o = q[i]!;
+            return `Q${r2((o[0] + z[0]) / 2 + j(0.07))} ${r2((o[1] + z[1]) / 2 + j(0.07))} ${r2(z[0])} ${r2(z[1])}`;
+          })
+          .join('');
+    if (m.k === 'fluor')
+      debajo.push({
+        d: brush(
+          seg(p(a - S * 0.12, j(0.06)), p(b + S * 0.12, j(0.06)), Math.max(4, Math.round((b - a) / S))),
+          () => medio * 2,
+          R,
+          S * 0.07,
+        ),
+        fill: color,
+        op: noche ? 0.45 : 0.85,
+        mul: !noche,
+      });
+    else if (m.k === 'sub')
+      encima.push({
+        d: raya([
+          p(a - 1, medio * 0.98 + j(0.05)),
+          p((a + b) / 2, medio * 0.98 + j(0.06)),
+          p(b + 1, medio * 0.98 + j(0.05)),
+        ]),
+        stroke: color,
+        lw,
+      });
+    else if (m.k === 'caja') {
+      const g = S * 0.14,
+        q = [
+          p(a - g, -medio),
+          p(b + g, -medio + j(0.08)),
+          p(b + g + j(0.08), medio),
+          p(a - g + j(0.08), medio + j(0.08)),
+          p(a - g, -medio - S * 0.05),
+        ];
+      encima.push({ d: raya(q), stroke: color, lw });
+    } else {
+      const m1 = (a + b) / 2,
+        rx = (b - a) / 2 + S * 0.42,
+        ry = medio * 1.28,
+        q = Array.from({ length: 30 }, (_, i): Punto => {
+          const t = -2 + (i / 29) * (2 * Math.PI + 0.45),
+            z = 1 + (i / 29) * 0.06;
+          return p(m1 + rx * z * Math.cos(t), ry * z * Math.sin(t));
+        });
+      encima.push({ d: poly(q, false), stroke: color, lw });
+    }
+  };
+  return {
+    debajo,
+    encima,
+    /** Marca lo que toque de un renglón: desde es donde empieza y centro, su eje. */
+    fila(letras: Puesta[], desde: number, centro: number, vert: boolean) {
+      (e.marcas ?? []).forEach((m, n) => {
+        let t = desde,
+          a = NaN,
+          b = 0;
+        for (const [ch, w, en] of letras) {
+          if (en >= m.a && en < m.b && (ch !== ' ' || !isNaN(a))) {
+            if (isNaN(a)) a = t;
+            if (ch !== ' ') b = t + w;
+          }
+          t += w;
+        }
+        if (!isNaN(a)) tramo(m, a, b, centro, vert, n);
+      });
+    },
+  };
 }
 
 function circle(e: ElCirculo, ink: Tinta, read: boolean): Dibujo {
@@ -170,79 +299,18 @@ function circle(e: ElCirculo, ink: Tinta, read: boolean): Dibujo {
     own = PALETA[D.center] ?? PALETA[D.node] ?? ['tinta', 'sangre'],
     c = ink(e.color === DEL_SIMBOLO ? own[0] : e.color),
     c2 = ink(e.color2 === DEL_SIMBOLO ? own[1] : e.color2),
-    lang = legible(e.lang, read),
-    lw = e.lw || 1.2;
-  const hand =
-    D.style === 'idioma'
-      ? POR_IDIOMA[alfabeto(e.lang).group]
-      : D.style === 'clasico' && e.auto
-        ? generado
-        : A_PINCEL[D.style];
-  if (hand)
-    return {
-      layers: hand({ ...e, center: D.center, node: D.node }, D, R0, c, c2, lang, rng(D.seed), lw / 1.2).map((l) =>
-        moveLayer(l, [1, 0, 0, 1, R0, R0]),
-      ),
-      w: e.w,
-      h: e.w,
-    };
-  let r = R0 - lw,
-    line = cir(0, 0, r),
-    fill = '',
-    fig = '';
-  const L: Capa[] = [];
-  const band = (str: string, th: number) => {
-    r -= th * 0.16;
-    line += cir(0, 0, r);
-    if (str.trim()) {
-      fill += around(str, lang, r - th * 0.5, th * 0.62);
-      r -= th;
-      line += cir(0, 0, r);
-    }
-  };
-  band(e.outer || '', R0 * 0.15);
-  const F = FIG[e.fig] ?? FIG['nada']!,
-    node = SYM[e.node] && F[1];
-  const nr = node ? R0 * 0.085 : 0;
-  let rf = r - nr * 2;
-  const nodes: Punto[] = [];
-  if (e.fig === 'esfera') {
-    const [a, b] = sphere(rf * 0.96);
-    L.push({ d: a, stroke: c2, lw: lw * 0.55 }, { d: b, fill: c2 });
-    rf = 0;
-  } else {
-    fig = F[2](rf);
-    if (node)
-      for (const [x, y] of ring(F[1], rf + nr)) {
-        line += cir(x, y, nr * 0.96);
-        nodes.push([x, y]);
-      }
-    rf *= F[3];
-  }
-  if (e.fig !== 'esfera') {
-    r = rf * (F[1] ? 0.98 : 1);
-    if ((e.inner || '').trim()) {
-      if (F[1]) line += cir(0, 0, r);
-      band(e.inner, Math.min(R0 * 0.12, r * 0.3));
-    } else if (F[1] && e.center) {
-      r *= 0.86;
-      line += cir(0, 0, r);
-    }
-  }
-  L.push({ d: line, stroke: c, lw });
-  if (fig) L.push({ d: fig, stroke: c2, lw: lw * 1.1 });
-  if (fill) L.push({ d: fill, fill: c });
-  for (const [x, y] of nodes) {
-    L.push(...stamp(e.node, x, y, nr * 1.15, e.full ? ORIGINAL : c));
-  }
-  if (e.fig !== 'esfera' && e.center === 'letra') {
-    const g = glyph(lang, [...(e.outer || 'a').trim()][0] ?? 'a');
-    if (g) L.push({ d: tf(g.d, mul(place(0, 0, (r * 1.7) / 1000), [1, 0, 0, 1, -g.w / 2, 280])), fill: c2 });
-  }
-  if (e.fig !== 'esfera' && SYM[e.center]) {
-    L.push(...stamp(e.center, 0, 0, r * 1.15, e.full ? ORIGINAL : c2, 1.6));
-  }
-  return { layers: L.map((l) => moveLayer(l, [1, 0, 0, 1, R0, R0])), w: e.w, h: e.w };
+    traza = trazador(alfabeto(e.lang).group),
+    capas = traza(
+      { ...e, inner: e.inner.trim() ? e.inner : e.outer, center: D.center, node: D.node },
+      D,
+      R0,
+      c,
+      c2,
+      legible(e.lang, read),
+      rng(D.seed),
+      (e.lw || 1.2) / 1.2,
+    );
+  return { layers: capas.map((l) => moveLayer(l, [1, 0, 0, 1, R0, R0])), w: e.w, h: e.w };
 }
 
 // Tabla del alfabeto con su equivalencia.
@@ -291,12 +359,40 @@ export const matrix = (e: Caja, h: number): Matriz => {
 
 /** Colores propios de cada marco: [marco, remates]. */
 export const MARCO: Record<string, [string, string]> = {
-  filete: ['tinta', 'tinta'],
-  trenza: ['tinta', 'tinta'],
-  runas: ['tinta', 'sangre'],
-  esquinas: ['sepia', 'sepia'],
+  filete: ['tinta', 'libro'],
+  trenza: ['tinta', 'libro'],
+  runas: ['tinta', 'libro'],
+  esquinas: ['libro', 'libro'],
 };
-export function border(p: Pagina, ink: Tinta, lang: string): Capa[] {
+/** Ancho del lomo: del canto de la tapa al pliegue. Lo útil de una tapa empieza después. */
+export const LOMO = 54;
+/** Qué tapa es: 1 la portada, con el lomo a la izquierda; -1 la contraportada; 0 una página. */
+export type Tapa = 0 | 1 | -1;
+/** Zona útil de una página: dónde empieza y cuánto mide de ancho. */
+export const util = (t: Tapa): [x: number, w: number] => [t > 0 ? LOMO : 0, t ? ANCHO - LOMO : ANCHO];
+export function border(p: Pagina, ink: Tinta, lang: string, tapa: Tapa = 0): Capa[] {
+  const [x, w] = util(tapa);
+  return marco(p, ink, lang, w).map((l) => moveLayer(l, [1, 0, 0, 1, x, 0]));
+}
+/** El pliegue de la tapa, para el PDF: en pantalla lo pone la hoja de estilos. */
+export const bisagra = (t: Tapa): Capa[] => {
+  if (!t) return [];
+  const X = (v: number) => (t > 0 ? v : ANCHO - v),
+    raya = (v: number, lw: number, stroke: string, op: number): Capa => ({
+      d: `M${X(v)} 0L${X(v)} ${H}`,
+      stroke,
+      lw,
+      op,
+    });
+  return [
+    raya(5, 10, '#000000', 0.25),
+    raya(11, 3, '#ffffff', 0.12),
+    raya(LOMO - 13, 9, '#000000', 0.16),
+    raya(LOMO - 12, 4, '#000000', 0.24),
+    raya(LOMO - 7, 2.5, '#ffffff', 0.16),
+  ];
+};
+function marco(p: Pagina, ink: Tinta, lang: string, W: number): Capa[] {
   const kind = p.border,
     own = MARCO[kind];
   if (!own) return [];

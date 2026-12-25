@@ -293,6 +293,35 @@ input[type='range']::-moz-range-thumb {
 .row > button {
   flex: 1;
 }
+.trazos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+  gap: 6px;
+}
+.trazos button {
+  padding: 4px 6px;
+}
+.t-fluor {
+  padding: 1px 5px;
+  color: #221;
+  background: #fff04a;
+}
+.t-sub {
+  text-decoration: underline wavy #ff7a63 1.5px;
+  text-underline-offset: 4px;
+}
+.t-caja {
+  padding: 1px 6px;
+  border: 1.5px solid #ff7a63;
+}
+.t-circulo {
+  padding: 2px 9px;
+  border: 1.5px solid #ff7a63;
+  border-radius: 50%;
+}
+.quitar {
+  margin-bottom: 14px;
+}
 .note {
   font-size: 14px;
   color: var(--mute);
@@ -489,8 +518,41 @@ input[type='range']::-moz-range-thumb {
   top: 44%;
   width: max(108%, 900px);
   transform: translate(-50%, -50%);
-  opacity: 0.38;
+  opacity: 0.2;
   pointer-events: none;
+}
+/* Mesas: la de cuero está arriba; las demás son una imagen, y en ellas el círculo va grabado */
+body:not([data-mesa='cuero']) :is(#desk, #inicio) {
+  background: var(--mesa) center / cover #1b100b;
+}
+body[data-mesa='tapete'] :is(#desk, #inicio) {
+  background-size: 100% 100%;
+}
+body:is([data-mesa='madera'], [data-mesa='taberna'], [data-mesa='tapete'], [data-mesa='piedra']) #sello {
+  filter: brightness(0);
+  opacity: 0.2;
+}
+.mesas {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.mesas button {
+  padding: 6px 6px 8px;
+  line-height: 1.15;
+}
+.mesas button[aria-pressed='true'] {
+  outline: 2px solid #fff0c2;
+}
+.mesas i {
+  display: block;
+  height: 84px;
+  margin-bottom: 7px;
+  border-radius: 4px;
+  background: #2a1a12 center / cover;
+}
+.mesas .m-cuero {
+  background: var(--escamas), var(--desk);
 }
 #sello svg {
   display: block;
@@ -512,7 +574,7 @@ input[type='range']::-moz-range-thumb {
   position: relative;
   display: flex;
   perspective: 4200px;
-  transition: translate 0.85s cubic-bezier(0.45, 0.05, 0.3, 1);
+  transition: translate var(--pasa, 0.85s) cubic-bezier(0.45, 0.05, 0.3, 1);
 }
 #libro[data-v='portada'] {
   translate: -25%;
@@ -926,6 +988,9 @@ dialog {
   background: none;
   font-size: 17px;
 }
+.mesa {
+  align-items: flex-start;
+}
 .carta:hover {
   background: none;
 }
@@ -998,12 +1063,40 @@ dialog {
   border: 2px dashed var(--acc);
   border-radius: 5px;
 }
-.quita {
+.ops {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 10px;
+}
+.ops button {
   min-height: 36px;
-  margin-top: 6px;
+  padding: 0 11px;
   font-size: 14px;
-  border-color: transparent;
-  background: none;
+  background: #1c0c10c4;
+}
+.ops button:hover {
+  background: var(--soft);
+}
+.mesa > div,
+.balda > div {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+}
+.balda > div {
+  width: 150px;
+}
+.creditos {
+  max-width: 62ch;
+  margin: 10px auto 0;
+}
+.creditos summary {
+  display: inline-block;
+  padding: 10px;
+  color: #efd3c0;
+  cursor: pointer;
 }
 #inicio .note {
   color: #efd3c0;
@@ -1126,60 +1219,156 @@ dialog::backdrop {
     font-size: 32px;
   }
 }
+/* En el móvil: una página cada vez, y las herramientas en una hoja que sube desde abajo */
 @media (max-width: 640px) {
   header {
-    padding: 6px 10px;
+    flex-wrap: nowrap;
+    padding: 6px 8px;
     gap: 6px;
+    border-bottom-width: 1px;
+    border-bottom-style: solid;
   }
   h1:not(#inicio h1) {
     display: none;
   }
+  .acts {
+    display: contents;
+  }
+  .acts button {
+    flex: none;
+    min-width: 42px;
+    padding: 0 9px;
+  }
+  .acts .main span {
+    display: none;
+  }
   #menu2 {
     display: block;
+    order: -1;
   }
   #titulo {
-    flex: 1 1 100%;
+    flex: 1 1 60px;
     max-width: none;
-    min-height: 38px;
-    padding: 4px 8px;
-  }
-  .acts {
-    width: 100%;
-    margin: 0;
-  }
-  .acts .main {
-    flex: 1;
+    padding: 4px 6px;
+    font-size: 17px;
+    text-overflow: ellipsis;
   }
   main {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1.15fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
   }
   #desk {
     order: -1;
   }
   aside {
+    height: 46dvh;
     border: 0;
     border-top: 1px solid var(--acc);
+    background: var(--bg);
+  }
+  .plegado aside {
+    height: auto;
+  }
+  .plegado #panel {
+    display: none;
+  }
+  .tabs {
+    position: relative;
+    flex: none;
+  }
+  .tabs button {
+    min-height: 52px;
+  }
+  .plegado .tabs button[aria-selected='true'] {
+    color: var(--mute);
+    font-weight: 400;
+    background: none;
+    border-color: transparent;
   }
   #stage {
-    padding: 14px 18px;
+    padding: 16px 20px 18px;
+  }
+  #stage:not(.cerca) {
+    overflow: hidden;
+    place-items: center;
+  }
+  #libro[data-v='abierto'][data-lado='izq'] {
+    translate: 25%;
+  }
+  #libro[data-v='abierto'][data-lado='der'] {
+    translate: -25%;
+  }
+  #libro[data-v='abierto'] > .activa > .hoja {
+    outline: 0;
+  }
+  .cerca #libro {
+    translate: 0 !important;
+  }
+  .cerca .lado:not(.activa) {
+    display: none;
   }
   #strip {
-    padding: 6px 4px;
+    gap: 10px;
+    padding: 7px 4px;
+  }
+  #strip .par {
+    margin-right: -8px;
   }
   #tira > button {
-    width: 40px;
-    padding: 0 8px;
+    width: 46px;
+    padding: 0 11px;
   }
   #strip button {
-    height: 58px;
-    width: 41px;
+    height: 60px;
+    width: 43px;
   }
   #zoom button {
-    min-width: 36px;
+    min-width: 34px;
+    padding: 0 6px;
   }
   #zfit {
     display: none;
+  }
+  .plegado #tira {
+    border-bottom: 0;
+  }
+  .cols button {
+    width: 40px;
+    min-height: 40px;
+  }
+  #toast {
+    bottom: 76px;
+    width: max-content;
+  }
+  #inicio {
+    padding: 22px 16px 28px;
+  }
+  .mesa {
+    gap: 20px 22px;
+  }
+  .carta b {
+    font-size: 22px;
+  }
+  .balda {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  }
+  .balda > div {
+    width: auto;
+  }
+  .crear {
+    gap: 22px;
+    margin-top: 16px;
+  }
+  .crear .tomo {
+    width: 40vw;
+  }
+  .crear form {
+    padding: 16px;
+  }
+  .crear .cols input {
+    width: 40px;
+    height: 40px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

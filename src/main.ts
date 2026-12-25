@@ -2,31 +2,24 @@ import './estilo.css';
 import { ALFABETOS, HABLANTES } from './alfabetos';
 import { alinear, distribuir, iman, union, type Eje, type Referencia, type Sitio } from './alinear';
 import { clean, store, upgrade, type Sitio as Guardado } from './almacen';
-import { FIG, SYM } from './art';
+import { SYM } from './art';
+import { desgaste } from './desgaste';
 import { destino } from './destino';
-import {
-  DEL_SIMBOLO,
-  ELEMENTOS,
-  ORIGINAL,
-  PALETA,
-  claveImagen,
-  getPixels,
-  idElemento,
-  imageUrl,
-  type Pixeles,
-} from './elementos';
+import { elementosDe } from './sentido';
+import { DEL_SIMBOLO, ELEMENTOS, ORIGINAL, PALETA, claveImagen, getPixels, imageUrl, type Pixeles } from './elementos';
 import { alfabeto, variante } from './letras';
 import { HUECO, apertura, esTapa, lados, nombre, vecina } from './libro';
-import { CUERO, TIPOS, getPaper, inkFor, oscuro, tono, type Fondo } from './papel';
+import { MESAS, pintarMesa } from './mesas';
+import { BRILLOS, CUERO, CUERO0, LIBRO, METALES, TIPOS, getPaper, inkFor, oscuro, tono, type Fondo } from './papel';
 import { makePDF, type ImagenPDF, type PaginaPDF } from './pdf';
 import {
   BORDERS,
   C,
   PAGES,
   S,
-  STYLES,
   T,
-  GRANATE,
+  CUERO_NUEVO,
+  PAPEL,
   bound,
   keyEl,
   newCover,
@@ -35,10 +28,22 @@ import {
   sample,
   uid,
 } from './plantillas';
-import { H, MARCO, W, border, el, matrix } from './render';
-import type { Capa, ElImagen, Elemento, Grimorio, Marco4, Matriz, Pagina, Punto } from './tipos';
+import { H, MARCO, W, bisagra, border, el, matrix, util, type Tapa } from './render';
+import type {
+  Capa,
+  ElCirculo,
+  ElImagen,
+  Elemento,
+  ElTexto,
+  Grimorio,
+  Marcado,
+  Marco4,
+  Matriz,
+  Pagina,
+  Punto,
+} from './tipos';
 
-type Vista = 'add' | 'edit' | 'page' | 'books';
+type Vista = 'add' | 'edit' | 'page' | 'mesa';
 /** Cambiar el tamaño o girar un elemento. */
 interface Tirador {
   k: string;
@@ -95,7 +100,7 @@ const flush = async () => {
   G.pag = cur;
   if ((await store.put(clone(G))) === 'nada' && !warned) {
     warned = true;
-    toast('Aquí no se puede guardar. Usa «Guardar copia» en Libros antes de cerrar.');
+    toast('Aquí no se puede guardar. Vuelve al menú y usa «Guardar copia» antes de cerrar.');
   }
 };
 const save = () => {
@@ -114,13 +119,32 @@ const refresh = () => {
   draw();
   strip();
 };
+// Los metales de las tapas son degradados que comparten todos los dibujos.
+document.body.insertAdjacentHTML(
+  'beforeend',
+  `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${[...BRILLOS.values()]
+    .map(
+      ({ id, brillo }) =>
+        `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="149" y2="210" spreadMethod="repeat">${[...brillo, brillo[0]!].map((c, i) => `<stop offset="${i / 4}" stop-color="${c}"/>`).join('')}</linearGradient>`,
+    )
+    .join('')}</defs></svg>`,
+);
+const pintura = (c: string) => {
+  const m = BRILLOS.get(c);
+  return m ? `url(#${m.id})` : c;
+};
+/** El color de una muestra: los metales enseñan su brillo. */
+const muestraDe = (c: string) => {
+  const m = BRILLOS.get(c);
+  return m ? `linear-gradient(135deg,${[...m.brillo, m.brillo[0]].join()})` : c;
+};
 const paths = (ls: Capa[]) =>
   ls
     .map((l) =>
       l.img
         ? `<image href="${imageUrl(l.img, refresh)}" width="${l.img.w}" height="${l.img.h}" transform="matrix(${l.img.m.join(' ')})"/>`
         : l.d
-          ? `<path d="${l.d}" fill="${l.fill || 'none'}"${l.stroke ? ` stroke="${l.stroke}" stroke-width="${l.lw}" stroke-linecap="round" stroke-linejoin="round"` : ''}/>`
+          ? `<path d="${l.d}" fill="${l.fill ? pintura(l.fill) : 'none'}"${l.stroke ? ` stroke="${pintura(l.stroke)}" stroke-width="${l.lw}" stroke-linecap="round" stroke-linejoin="round"` : ''}${l.op === undefined ? '' : ` opacity="${l.op}"`}${l.mul ? ' style="mix-blend-mode:multiply"' : ''}/>`
           : '',
     )
     .join('');
@@ -129,21 +153,42 @@ const P = () => G.pages[cur]!,
   SEL = () => P().els.filter((e) => sels.includes(e.id)),
   /** El elemento que se está editando: solo cuando hay uno. */
   E = () => (sels.length === 1 ? SEL()[0] : undefined);
-// Imágenes del libro que se está pintando; en el menú se pintan tapas de otros.
-let ajenas: Record<string, string> | null = null;
+// Libro que se está pintando; en el menú se pintan tapas de otros.
+type Hojas = Pick<Grimorio, 'pages' | 'imgs'>;
+let ajeno: Hojas | null = null;
+const libro = (): Hojas => ajeno ?? G;
+/** Tintas de una página: los detalles siguen el color del cuero de la portada. */
+const tintaDe = (p: Pagina) => {
+  const c = libro().pages[0]!.paper;
+  return inkFor(p.paper, c.startsWith(CUERO) ? c.slice(CUERO.length) : CUERO0);
+};
+const tapaDe = (p: Pagina): Tapa => {
+  const l = libro().pages;
+  return p === l[0] ? 1 : p === l.at(-1) ? -1 : 0;
+};
+/** Papel de las páginas nuevas: el de la primera del libro. */
+const papel = () => (G.pages.length > 2 ? G.pages[1]!.paper : PAPEL);
+let recortes = 0;
 const body = (e: Elemento, p: Pagina, r: boolean) => {
-  const o = el(e, inkFor(p.paper), r),
+  const o = el(e, tintaDe(p), r),
+    op = e.op ?? 1,
     im =
       e.t === 'img'
-        ? `<image href="${(ajenas ?? G.imgs)[e.src] || ''}" width="${e.w}" height="${e.h}" preserveAspectRatio="none"${e.mul ? ' style="mix-blend-mode:multiply"' : ''}/>`
+        ? `<image href="${libro().imgs[e.src] || ''}" width="${e.w}" height="${e.h}" preserveAspectRatio="none"${e.mul ? ' style="mix-blend-mode:multiply"' : ''} opacity="${op}"/>`
         : '';
-  return { o, h: `<rect width="${o.w}" height="${o.h}" fill="transparent"/>${im}${paths(o.layers)}` };
+  let h = im + paths(o.layers);
+  if (op < 1 && !im) h = `<g opacity="${op}">${h}</g>`;
+  if (e.viejo) {
+    const id = 'gasto' + ++recortes;
+    h = `<clipPath id="${id}"><path clip-rule="evenodd" d="${desgaste(e.id, e.w, o.h, e.gasto ?? 0.4)}"/></clipPath><g clip-path="url(#${id})">${h}</g>`;
+  }
+  return { o, h: `<rect width="${o.w}" height="${o.h}" fill="transparent"/>${h}` };
 };
 const back = (p: Pagina): string =>
   (papers[p.paper]
     ? `<image href="${papers[p.paper]!.url}" width="${W}" height="${H}" preserveAspectRatio="none"/>`
     : (void loadPaper(p.paper), '')) +
-  paths(border(p, inkFor(p.paper), read && alfabeto(p.blang).magic ? 'libro' : p.blang));
+  paths(border(p, tintaDe(p), read && alfabeto(p.blang).magic ? 'libro' : p.blang, tapaDe(p)));
 const loadPaper = (id: string) =>
   getPaper(id).then((x) => {
     if (!papers[id]) {
@@ -169,7 +214,7 @@ let paso: { quieto: number; acabar: () => void } | null = null;
 const LADO = `<svg class="hoja" viewBox="0 0 ${W} ${H}" role="group"><g class="g-back"></g><g class="g-els" style="isolation:auto"></g><g class="g-sel"></g><g class="g-guias" pointer-events="none"></g></svg><i class="pliegue"></i><button class="nueva">Añadir una página aquí</button>`;
 /** Pinta una página en un lado del libro, o en una cara de la hoja que se está pasando. */
 function side(c: HTMLElement, i: number | null, live: boolean) {
-  const p = i === null ? null : i === HUECO ? page([], { paper: G.pages.at(-2)!.paper }) : G.pages[i]!;
+  const p = i === null ? null : i === HUECO ? page([], { paper: papel() }) : G.pages[i]!;
   c.classList.toggle('nada', !p);
   c.classList.toggle('hueco', i === HUECO);
   c.classList.toggle('tapa', i !== null && i !== HUECO && esTapa(G.pages, i));
@@ -206,6 +251,7 @@ function draw(): void {
         { length: Math.min(6, k) },
         (_, i) => `${s * (i + 1) * 1.5}px ${i + 1}px 0 ${i % 2 ? '#d9bd80' : '#8a683a'}`,
       );
+  b.dataset['lado'] = v[1] === cur ? 'der' : 'izq';
   b.dataset['v'] = v[0] === null ? 'portada' : v[1] === null ? 'contra' : 'abierto';
   b.style.setProperty('--tapa0', tono(G.pages[0]!.paper));
   b.style.setProperty('--tapa1', tono(G.pages[n - 1]!.paper));
@@ -214,8 +260,8 @@ function draw(): void {
     '--canto1',
     [...canto(v[0] === null ? n - 2 : Math.ceil((n - 2) / 2) - a + 1, 1), '0 0 0 transparent'].join(),
   );
-  $b('ant').disabled = vecina(n, cur, -1) === null;
-  $b('sig').disabled = vecina(n, cur, 1) === null;
+  $b('ant').disabled = cur === 0;
+  $b('sig').disabled = cur === n - 1;
   focusSide();
 }
 /** Pasa el trabajo al lado donde está la página actual. */
@@ -223,39 +269,69 @@ function focusSide(): void {
   const k = Math.max(0, vista().indexOf(cur));
   if (svg !== hojas[k]) for (const g of ['sel', 'guias']) capa(g).innerHTML = '';
   svg = hojas[k]!;
+  $('libro').dataset['lado'] = k ? 'der' : 'izq';
   caras.forEach((c, i) => c.classList.toggle('activa', i === k));
   marks();
 }
-/** Hace girar una hoja del libro. antes: lo que se veía; hay que llamarla con «cur» ya cambiado. */
-function flip(dir: 1 | -1): void {
-  const from = dir > 0 ? 1 : 0,
-    hoja = document.createElement('div'),
-    old = caras[from]!.cloneNode(true) as HTMLElement,
-    next = caras[1 - from]!.cloneNode(true) as HTMLElement;
-  old.querySelector('.g-sel')!.innerHTML = '';
-  side(next, vista()[1 - from]!, false);
-  hoja.className = 'girando ' + (dir > 0 ? 'der' : 'izq');
-  for (const c of [old, next]) {
-    c.classList.remove('activa');
-    c.insertAdjacentHTML('beforeend', '<i class="sombra"></i>');
-    hoja.append(c);
+/**
+ * Pasa las hojas de una apertura a otra; si están lejos, se ven pasar varias seguidas.
+ * Hay que llamarla con «cur» ya cambiado.
+ */
+function flip(de: number, a: number): void {
+  const dir = a > de ? 1 : -1,
+    from = dir > 0 ? 1 : 0,
+    lejos = Math.abs(a - de),
+    n = Math.min(lejos, 7),
+    N = G.pages.length,
+    ap = Array.from({ length: n + 1 }, (_, i) => Math.round(de + (dir * lejos * i) / n)),
+    dura = n > 1 ? 720 : 850,
+    pausa = 130,
+    todo = dura + (n - 1) * pausa,
+    anims: Animation[] = [],
+    giran: HTMLElement[] = [];
+  for (let j = 0; j < n; j++) {
+    const hoja = document.createElement('div'),
+      old = caras[from]!.cloneNode(true) as HTMLElement,
+      next = caras[1 - from]!.cloneNode(true) as HTMLElement;
+    old.querySelector('.g-sel')!.innerHTML = '';
+    next.querySelector('.g-sel')!.innerHTML = '';
+    if (j) side(old, lados(N, ap[j]!)[from]!, false);
+    side(next, lados(N, ap[j + 1]!)[1 - from]!, false);
+    hoja.className = 'girando ' + (dir > 0 ? 'der' : 'izq');
+    for (const c of [old, next]) {
+      c.classList.remove('activa');
+      c.insertAdjacentHTML('beforeend', '<i class="sombra"></i>');
+      hoja.append(c);
+    }
+    next.classList.add('dorso');
+    $('libro').append(hoja);
+    giran.push(hoja);
+    const t = { duration: dura, delay: j * pausa, easing: 'cubic-bezier(.45,.05,.3,1)', fill: 'both' as const };
+    // La primera va encima al salir y debajo al caer
+    anims.push(
+      hoja.animate(
+        [
+          { transform: 'rotateY(0deg)', zIndex: 2 + n - j },
+          { transform: `rotateY(${dir * -180}deg)`, zIndex: 2 + n + j },
+        ],
+        t,
+      ),
+    );
+    for (const x of hoja.querySelectorAll('.sombra')) x.animate([{ opacity: 0 }, { opacity: 1 }, { opacity: 0 }], t);
   }
-  next.classList.add('dorso');
-  $('libro').append(hoja);
+  $('libro').style.setProperty('--pasa', todo + 'ms');
   if (zoom <= 1) $('stage').classList.add('pasando');
-  const t = { duration: 850, easing: 'cubic-bezier(.45,.05,.3,1)', fill: 'forwards' as const },
-    a = hoja.animate([{ transform: 'rotateY(0deg)' }, { transform: `rotateY(${dir * -180}deg)` }], t);
-  for (const x of hoja.querySelectorAll('.sombra')) x.animate([{ opacity: 0 }, { opacity: 1 }, { opacity: 0 }], t);
   const acabar = () => {
     if (paso?.acabar !== acabar) return;
     paso = null;
-    a.cancel();
-    hoja.remove();
+    for (const x of anims) x.cancel();
+    for (const x of giran) x.remove();
+    $('libro').style.removeProperty('--pasa');
     $('stage').classList.remove('pasando');
     draw();
   };
   paso = { quieto: 1 - from, acabar };
-  a.onfinish = acabar;
+  anims.at(-1)!.onfinish = acabar;
 }
 // Redibuja solo un elemento mientras se edita.
 function touch(e: Elemento): void {
@@ -306,7 +382,7 @@ function marks(): void {
     capa('sel').innerHTML = b.length ? b.map((r) => frame(r, u)).join('') + frame(union(b), u, true) : '';
     return;
   }
-  const o = el(e, inkFor(P().paper), read),
+  const o = el(e, tintaDe(P()), read),
     u = px(),
     r = 7 * u,
     big = 20 * u,
@@ -340,13 +416,16 @@ const strip = (now = false) => {
     now ? 0 : 350,
   );
 };
+const estrecho = matchMedia('(max-width: 640px)'),
+  movil = () => estrecho.matches;
 function size() {
   if (!svg) return;
   const s = $('stage'),
     cs = getComputedStyle(s),
     aw = s.clientWidth - 2 * parseFloat(cs.paddingLeft),
     ah = s.clientHeight - 2 * parseFloat(cs.paddingTop),
-    w = Math.max(90, Math.min(aw / 2, (ah * W) / H)) * zoom;
+    w = Math.max(90, Math.min(movil() ? aw : aw / 2, (ah * W) / H)) * (movil() ? 1 : 0.95) * zoom;
+  s.classList.toggle('cerca', zoom > 1);
   for (const h of hojas) {
     h.setAttribute('width', String(w));
     h.setAttribute('height', String((w * H) / W));
@@ -405,6 +484,7 @@ const symOpts = (v: string) => {
 const RUEDA = 'conic-gradient(#c8432b,#e2a13a,#7f9a4b,#3f8f88,#6a62a8,#c8432b)';
 const ESPECIALES = new Set([ORIGINAL, DEL_SIMBOLO, 'igual', 'marco', '']);
 const TINTEROS: Record<string, string> = {
+  [LIBRO]: 'El del cuero',
   tinta: 'Tinta',
   sangre: 'Sangre',
   lapis: 'Lapislázuli',
@@ -413,6 +493,7 @@ const TINTEROS: Record<string, string> = {
   sepia: 'Sepia',
 };
 const nombreColor = (c: string) => {
+  if (METALES[c]) return METALES[c].name;
   if (TINTEROS[c]) return TINTEROS[c];
   for (const id of ELEMENTOS) {
     const i = PALETA[id]!.indexOf(c);
@@ -432,6 +513,7 @@ function coloresDelLibro(): Set<string> {
         if (e.cap) letras.push(e.capColor);
         if (e.ul && !e.vert) letras.push(e.ulColor);
         if (e.tr && !e.vert) letras.push(e.trColor);
+        resto.push(...(e.marcas ?? []).map((m) => m.color));
       } else if (e.t === 'key') letras.push(e.color, e.color2);
       else if (e.t === 'sym') resto.push(...(e.color === ORIGINAL ? (PALETA[e.sym] ?? []) : [e.color]));
       else {
@@ -461,19 +543,25 @@ function coloresAMano(): string[] {
 // Cada color enseña a la vista los que ya usa el libro; el resto está en una paleta plegable.
 let openPalette = '';
 const swatches = (k: string, l: string, v: string, n: Record<string, string>, special: Record<string, string> = {}) => {
-  const i = inkFor(P().paper),
+  const i = tintaDe(P()),
     cuero = k === 'p.cuero',
-    show = (c: string) => special[c] ?? (cuero ? c : c === ORIGINAL || c === DEL_SIMBOLO ? RUEDA : i(c)),
+    tapa = esTapa(G.pages, cur) && k !== 'marca',
+    tinta = (c: string) => special[c] ?? (cuero ? c : c === ORIGINAL || c === DEL_SIMBOLO ? RUEDA : i(c)),
+    show = (c: string) => muestraDe(tinta(c)),
     own = v !== '' && !(v in n),
     boton = (c: string, name: string, id = '') =>
       `<button type="button"${id && ` id="${id}"`} data-col="${k}" data-v="${c}" style="--c:${show(c)}" aria-label="${name}" title="${name}" aria-pressed="${c === v}"></button>`;
   const mano = cuero
-    ? [G.pages[0]!, G.pages[G.pages.length - 1]!]
-        .filter((p) => p.paper.startsWith(CUERO))
-        .map((p) => p.paper.slice(CUERO.length))
-    : coloresAMano();
+    ? [...Object.keys(CUEROS), v]
+    : k === 'marca'
+      ? [...Object.keys(n).slice(0, 6), ...coloresAMano().filter((c) => c in n || c.startsWith('#'))]
+      : tapa
+        ? [...Object.keys(METALES), ...(v && !ESPECIALES.has(v) ? [v] : [])]
+        : [LIBRO, ...coloresAMano()];
   // Los valores propios de este campo, como «Colores originales», van delante
-  const fila = [...new Set([...Object.keys(n).filter((c) => ESPECIALES.has(c)), ...mano])],
+  const fila = [
+      ...new Set([...Object.keys(n).filter((c) => ESPECIALES.has(c) && (!tapa || c !== 'marco' || c === v)), ...mano]),
+    ],
     vistos = new Set<string>(),
     usados = fila.filter((c) => {
       // Dos colores que en este papel se ven iguales ocupan un solo sitio
@@ -492,20 +580,29 @@ const swatches = (k: string, l: string, v: string, n: Record<string, string>, sp
     .map(([c, name]) => boton(c, name))
     .join(
       '',
-    )}</div><label class="own">Otro color<input type="color" id="f-${k}" data-k="${k}" value="${/^#/.test(show(v)) ? show(v) : '#7a3b2e'}"${own ? ' data-on' : ''}></label></details></div>`;
+    )}</div><label class="own">Otro color<input type="color" id="f-${k}" data-k="${k}" value="${/^#/.test(tinta(v)) ? tinta(v) : '#7a3b2e'}"${own ? ' data-on' : ''}></label></details></div>`;
 };
+/** Cueros: blanco, negro y los 13 elementos en orden cromático. El gris, que no tiene tono, cierra la fila. */
 const CUEROS: Record<string, string> = {
-  '#5c1a27': 'Granate',
-  '#1f4030': 'Verde bosque',
-  '#1d2f5c': 'Azul noche',
-  '#56331b': 'Castaño',
-  '#1f1a1e': 'Negro',
-  '#472654': 'Violeta',
-  '#d8c49a': 'Vitela',
-  ...Object.fromEntries(ELEMENTOS.map((id) => [PALETA[id]![0], SYM[id]!.name])),
+  '#ece6d8': 'Blanco',
+  '#1b181c': 'Negro',
+  [CUERO0]: 'Fuego',
+  '#c8581a': 'Magma',
+  '#a0804c': 'Tierra',
+  '#e2b563': 'Luz',
+  '#61673e': 'Naturaleza',
+  '#7f8c74': 'Viento',
+  '#2f5b5d': 'Agua',
+  '#7d93a6': 'Hielo',
+  '#50669f': 'Rayo',
+  '#453b7c': 'Celestial',
+  '#7b5a92': 'Místico',
+  '#765861': 'Sombra',
+  '#8a847e': 'Neutral',
 };
 // El cuero enseña su color tal cual, sin el ajuste que llevan las tintas.
 const ASIS = Object.fromEntries(Object.keys(CUEROS).map((c) => [c, c]));
+const metalicos = () => Object.fromEntries(Object.entries(METALES).map(([k, m]) => [k, m.name]));
 const F = {
   range: (k: string, l: string, v: number, a: number, b: number, s = 1, u = '') =>
     `<label>${l}<output id="o-${k}">${+(+v).toFixed(2)}${u}</output><input type="range" id="f-${k}" data-k="${k}" data-u="${u}" min="${a}" max="${b}" step="${s}" value="${v}"></label>`,
@@ -524,7 +621,7 @@ const F = {
       v,
       {
         ...(first && { [first[0]]: first[1] }),
-        ...TINTEROS,
+        ...(esTapa(G.pages, cur) ? metalicos() : TINTEROS),
         ...Object.fromEntries(
           ([0, 1] as const).flatMap((i) =>
             ELEMENTOS.map((id) => [PALETA[id]![i], `${SYM[id]!.name}, ${i ? 'secundario' : 'primario'}`]),
@@ -539,28 +636,22 @@ const F = {
       [DEL_SIMBOLO]: 'Los de su símbolo',
       ...Object.fromEntries(ELEMENTOS.map((id) => [PALETA[id]![which], SYM[id]!.name])),
       tinta: 'Tinta',
-      oro: 'Oro',
+      ...(esTapa(G.pages, cur) ? metalicos() : { [LIBRO]: TINTEROS[LIBRO]!, oro: 'Oro' }),
     }),
 };
 const symIcon = (id: string) => `<img src="${SYM[id]!.img}" alt="">`;
-const circIcon = (k: string) => {
+const circIcon = () => {
   const o = el(
-    C(0, 0, 200, k, {
-      id: 'icono',
-      outer: 'fuego y ceniza',
-      inner: 'dragon',
-      lang: G.lang,
-      lw: 1.6,
-    }),
-    (c) => `light-dark(${inkFor('blanco')(c)}, ${inkFor('noche')(c)})`,
+    C(0, 0, 200, { id: 'icono', outer: 'fuego y ceniza', inner: 'dragon', lang: G.lang, lw: 1.6 }),
+    inkFor('pergamino'),
   );
-  return `<svg viewBox="${{ texto: '-12 -12 224 224', caligrafico: '-10 0 220 260', quebrado: '-14 -14 228 228' }[k] ?? '0 0 200 200'}" aria-hidden="true">${paths(o.layers)}</svg>`;
+  return `<svg viewBox="-14 -14 228 228" aria-hidden="true">${paths(o.layers)}</svg>`;
 };
 const icons: Record<string, string> = {};
 /** Cada botón de escritura enseña un trozo de lo que añade. */
 const MUESTRAS: Record<string, () => Elemento> = {
   texto: () => T(0, 0, 900, 40, G.lang, 'conjuro', { cap: 1 }),
-  runas: () => T(0, 0, 900, 40, variante(G.lang), 'rey', { color: 'sangre' }),
+  runas: () => T(0, 0, 900, 40, variante(G.lang), 'rey', { color: LIBRO }),
   col: () => T(0, 0, 250, 40, variante(G.lang), 'ala\nsol\nrey\nmar\nluz', { vert: 1, cap: 1 }),
   titulo: () => T(0, 0, 900, 40, 'gotica', 'Grimorio', { wob: 0, cap: 1 }),
   nota: () => T(0, 0, 900, 40, 'mano', '¡Ojo al dragón!', { color: 'lapis' }),
@@ -581,14 +672,14 @@ const fit = (en: Element = $('panel')) => {
 let sello = '';
 /** El círculo dorado de la mesa sale del título del grimorio, como cualquier otro círculo. */
 const seal = () => {
-  if (sello === G.title && $('sello').innerHTML) return;
-  sello = G.title;
+  if (sello === G.title + G.lang && $('sello').innerHTML) return;
+  sello = G.title + G.lang;
   const o = el(
-    C(0, 0, 600, 'clasico', {
+    C(0, 0, 600, {
       id: 'sello',
       outer: G.title || 'grimorio',
       inner: G.title || 'grimorio',
-      center: '',
+      lang: G.lang,
       lw: 0.8,
     }),
     () => '#e6bb68',
@@ -626,7 +717,7 @@ const label = (e: Elemento) =>
     : e.t === 'sym'
       ? SYM[e.sym]!.name
       : e.t === 'circle'
-        ? 'Círculo: ' + (e.outer || STYLES[e.style]!)
+        ? 'Círculo: ' + (e.outer || 'sin texto')
         : NAMES[e.t];
 
 // Cada icono: una línea guía y dos barras. Los verticales son los mismos girados.
@@ -660,14 +751,19 @@ const canSpread = (n: number) => n > 2 || (n === 2 && ref === 'pagina');
 const pickBox = () =>
   `<h2>Seleccionar varios</h2><div class="two"><button data-act="varios" aria-pressed="${varios}">Elegir tocando</button><button data-act="todo"${P().els.length ? '' : ' disabled'}>Seleccionar todo</button></div><p class="note">${varios ? 'Toca cada elemento para añadirlo o quitarlo.' : 'Con ratón: Mayús y clic, o arrastra un recuadro desde un hueco vacío.'}</p>`;
 /** La página sin el margen que ocupan los marcos. */
-const HOJA: Marco4 = [64, 64, W - 64, H - 64];
+const margenes = (): Marco4 => {
+  const t = tapaDe(P()),
+    [x, w] = util(t),
+    m = t ? 48 : 64;
+  return [x + m, 64, x + w - m, H - 64];
+};
 function align(a: string): void {
   const [k, eje, s] = a.split(':'),
     x = +eje! as Eje,
     es = SEL(),
     cajas = es.map(bounds),
     r = es.length > 1 ? ref : 'pagina',
-    d = k === 'd' ? distribuir(cajas, x, r, HOJA) : alinear(cajas, x, +s! as Sitio, r, HOJA);
+    d = k === 'd' ? distribuir(cajas, x, r, margenes()) : alinear(cajas, x, +s! as Sitio, r, margenes());
   es.forEach((e, i) => {
     e[x ? 'y' : 'x'] += d[i]!;
   });
@@ -686,11 +782,7 @@ const VIEWS: Record<Vista, () => string> = {
   ]
     .map(([k, n]) => `<button data-add="${k}">${muestra(k!)}${n}</button>`)
     .join('')}</div>
-      <h2>Círculos mágicos</h2><div class="circ propio"><button data-circ="texto">${(icons['texto' + G.lang] ??= circIcon('texto'))}Círculo ${esc(alfabeto(G.lang).group.toLowerCase())}</button></div><p class="note">Cada idioma tiene su propia forma, y lo que escribas en el círculo cambia los detalles.</p>
-      <h2>Otras formas de círculo</h2><div class="circ">${Object.entries(STYLES)
-        .filter(([k]) => k !== 'texto')
-        .map(([k, n]) => `<button data-circ="${k}">${(icons[k + G.lang] ??= circIcon(k))}${n}</button>`)
-        .join('')}</div>
+      <h2>Círculos mágicos</h2><div class="circ propio"><button data-circ="1">${(icons[G.lang] ??= circIcon())}Círculo ${esc(alfabeto(G.lang).group.toLowerCase())}</button></div><p class="note">Cada idioma tiene su propia forma, y lo que escribas en el círculo cambia los detalles.</p>
       <h2>Símbolos</h2><input id="buscar" type="search" placeholder="Buscar: fuego, rayo, sombra…" aria-label="Buscar símbolo" value="${esc(q)}"><div id="symgrid">${symGrid()}</div>
       <h2>Tus dibujos</h2><button data-act="img">Subir una imagen</button><p class="note">Los dibujos con fondo blanco se funden con el pergamino.</p>`,
   edit: () => {
@@ -698,7 +790,7 @@ const VIEWS: Record<Vista, () => string> = {
       n = SEL().length;
     if (n > 1)
       return (
-        `<h2>${n} elementos seleccionados</h2>${colorDeVarios()}${alignBox(n)}<p class="note">Arrastra uno y se mueven todos.</p>` +
+        `<h2>${n} elementos seleccionados</h2>${colorDeVarios()}${tintaBox(SEL()[0]!, 'v.')}${alignBox(n)}<p class="note">Arrastra uno y se mueven todos.</p>` +
         `<div class="two"><button data-act="up">Traer delante</button><button data-act="down">Llevar detrás</button><button data-act="dup">Duplicar</button><button data-act="del">Eliminar</button></div>${pickBox()}`
       );
     if (!e)
@@ -714,6 +806,7 @@ const VIEWS: Record<Vista, () => string> = {
     if (e.t === 'text')
       h +=
         `<label>Escribe en español<textarea id="f-text" data-k="text">${esc(e.text)}</textarea></label>` +
+        marcasBox(e) +
         F.col('color', 'Color de la letra', e.color) +
         F.lang('lang', 'Idioma', e.lang) +
         F.range('size', 'Tamaño', e.size, 8, 110) +
@@ -725,11 +818,7 @@ const VIEWS: Record<Vista, () => string> = {
         (e.cap ? F.col('capColor', 'Color de la inicial', e.capColor) : '') +
         (e.ul && !e.vert ? F.col('ulColor', 'Color del subrayado', e.ulColor) : '') +
         (e.tr && !e.vert
-          ? F.col('trColor', 'Color de la traducción', e.trColor, [
-              'igual',
-              'Como la letra',
-              inkFor(P().paper)(e.color),
-            ])
+          ? F.col('trColor', 'Color de la traducción', e.trColor, ['igual', 'Como la letra', tintaDe(P())(e.color)])
           : '') +
         (e.vert
           ? ''
@@ -748,27 +837,13 @@ const VIEWS: Record<Vista, () => string> = {
         F.col('color', 'Color', e.color, [ORIGINAL, 'Colores originales', RUEDA]);
     if (e.t === 'circle')
       h +=
-        F.sel('style', 'Estilo', opts(STYLES, e.style)) +
         F.txt('outer', 'Texto exterior', e.outer) +
         F.txt('inner', 'Texto interior', e.inner) +
         F.chk('auto', 'El texto decide el dibujo', e.auto) +
-        (e.auto
-          ? '<p class="note">Cada texto da un círculo distinto, y el mismo texto da siempre el mismo. Palabras como fuego, tormenta o sombra ponen su elemento.</p>'
-          : '') +
-        (e.auto || e.style !== 'clasico'
-          ? '<button data-act="seed" style="width:100%;margin-bottom:12px">Otra versión con el mismo texto</button>'
-          : '') +
+        (e.auto ? `<p class="note" id="dice">${loQueDice(e)}</p>` : '') +
+        '<button data-act="seed" style="width:100%;margin-bottom:12px">Otra versión con el mismo texto</button>' +
         F.lang('lang', 'Idioma', e.lang) +
-        (e.style === 'clasico' && !e.auto
-          ? F.sel('fig', 'Figura', opts(Object.fromEntries(Object.entries(FIG).map(([k, f]) => [k, f[0]])), e.fig))
-          : '') +
-        (!e.auto && ['texto', 'clasico', 'quebrado'].includes(e.style)
-          ? F.sel(
-              'node',
-              e.style === 'clasico' ? 'Símbolo en las puntas' : 'Símbolo alrededor',
-              opts({ '': 'Ninguno' }, e.node) + symOpts(e.node),
-            )
-          : '') +
+        (e.auto ? '' : F.sel('node', 'Símbolo alrededor', opts({ '': 'Ninguno' }, e.node) + symOpts(e.node))) +
         (e.auto
           ? ''
           : F.sel(
@@ -790,6 +865,7 @@ const VIEWS: Record<Vista, () => string> = {
     if (e.t === 'img') h += F.chk('mul', 'Fundir con el papel', e.mul);
     return (
       h +
+      tintaBox(e) +
       F.range('rot', 'Giro', Math.round(e.rot), -180, 180, 1, '°') +
       alignBox(1) +
       `<div class="two"><button data-act="up">Traer delante</button><button data-act="down">Llevar detrás</button><button data-act="dup">Duplicar</button><button data-act="del">Eliminar</button></div>` +
@@ -816,12 +892,12 @@ const VIEWS: Record<Vista, () => string> = {
         ? F.col('p.bcolor', 'Color del marco', p.bcolor, [
             'marco',
             'El propio del marco',
-            inkFor(p.paper)(MARCO[p.border]![0]),
+            tintaDe(p)(MARCO[p.border]![0]),
           ]) +
           F.col('p.bcolor2', 'Color de los remates', p.bcolor2, [
             'marco',
             'El propio del marco',
-            inkFor(p.paper)(MARCO[p.border]![1]),
+            tintaDe(p)(MARCO[p.border]![1]),
           ])
         : '') +
       (p.border === 'runas'
@@ -835,9 +911,139 @@ const VIEWS: Record<Vista, () => string> = {
         .join('')}</div>`
     );
   },
-  books: () =>
-    `<h2>Tus grimorios</h2><div id="list"></div><button data-act="menu" style="width:100%">Volver al menú</button><h2>Copias</h2><div class="two"><button data-act="exp">Guardar copia</button><button data-act="imp">Abrir copia</button></div><p class="note">Todos tus grimorios se guardan solos. Guarda una copia para llevarlos a otro dispositivo.</p><h2>Créditos</h2><p class="note">Alfabetos de fantasía: Pixel Sagas (Neale Davidson), Infernal de Tenka Digi, para uso personal no comercial; gigante, Ny Stormning de Cannot Into Space Fonts. Letras legibles: Caveat, Pirata One e IM Fell English. Proyecto de aficionados, sin relación con Wizards of the Coast.</p>`,
+  mesa: () =>
+    `<h2>Mesa</h2><div class="mesas">${Object.entries(MESAS)
+      .map(
+        ([k, n]) =>
+          `<button data-mesa="${k}" aria-pressed="${k === (G.mesa || 'cuero')}"><i class="m-${k}" data-pinta="${k}"></i>${n}</button>`,
+      )
+      .join('')}</div><p class="note">Cada libro recuerda su mesa.</p>`,
 };
+/** Opacidad y desgaste, para uno o para todo lo seleccionado. */
+const tintaBox = (e: Elemento, pre = '') =>
+  F.range(pre + 'op', 'Opacidad', Math.round((e.op ?? 1) * 100), 5, 100, 1, ' %') +
+  F.chk(pre + 'viejo', 'Tinta gastada por los años', e.viejo ?? 0) +
+  (e.viejo ? F.range(pre + 'gasto', 'Cuánto se ha borrado', Math.round((e.gasto ?? 0.4) * 100), 10, 90, 1, ' %') : '');
+/** Cuenta qué elemento ha encontrado un círculo en su texto. */
+const loQueDice = (e: ElCirculo) => {
+  const [a, b] = elementosDe(llano(e.outer + ' . ' + e.inner));
+  return a
+    ? `Elemento que veo en el texto: <b>${SYM[a]!.name}</b>${b ? `, con algo de ${SYM[b]!.name.toLowerCase()}` : ''}.`
+    : 'No veo ningún elemento en el texto, así que el dibujo sale de sus letras. Prueba con palabras como fuego, naturaleza u oscuridad.';
+};
+
+/* Palabras marcadas con rotulador o lápiz */
+const FLUOR: Record<string, string> = {
+  '#fff04a': 'Amarillo',
+  '#9dff6e': 'Verde',
+  '#6fe6ff': 'Azul',
+  '#ff8ccb': 'Rosa',
+  '#ffb84d': 'Naranja',
+  '#cfa8ff': 'Lila',
+};
+const LAPIZ: Record<string, string> = { sangre: 'Rojo', ...TINTEROS };
+const TRAZOS: Record<Marcado['k'], string> = {
+  fluor: 'Fluorescente',
+  sub: 'Raya',
+  caja: 'Recuadro',
+  circulo: 'Círculo',
+};
+let trazo: Marcado['k'] = 'fluor',
+  elegido = false; // se ha tocado el cuadro de texto, así que el cursor dice algo
+/** Trozo elegido en el cuadro de texto; con el cursor suelto, la palabra donde está. */
+function trozoElegido(): [number, number] | null {
+  const f = document.getElementById('f-text') as HTMLTextAreaElement | null;
+  if (!f || !elegido) return null;
+  let a = f.selectionStart,
+    b = f.selectionEnd;
+  if (a === b) {
+    while (a > 0 && !/\s/.test(f.value[a - 1]!)) a--;
+    while (b < f.value.length && !/\s/.test(f.value[b]!)) b++;
+  }
+  while (a < b && /\s/.test(f.value[a]!)) a++;
+  while (b > a && /\s/.test(f.value[b - 1]!)) b--;
+  return a < b ? [a, b] : null;
+}
+const queMarco = () => {
+  const t = trozoElegido(),
+    f = document.getElementById('f-text') as HTMLTextAreaElement | null;
+  if (!t || !f) return 'Toca una palabra del texto, o selecciona varias, y elige un color.';
+  const p = f.value.slice(...t).replace(/\s+/g, ' ');
+  return `Se marcará «${esc(p.length > 34 ? p.slice(0, 32) + '…' : p)}».`;
+};
+const marcasBox = (e: ElTexto) =>
+  `<h3>Subrayar palabras</h3><div class="trazos">${Object.entries(TRAZOS)
+    .map(
+      ([k, n]) => `<button data-trazo="${k}" aria-pressed="${k === trazo}"><span class="t-${k}">${n}</span></button>`,
+    )
+    .join('')}</div><p class="note" id="que">${queMarco()}</p>` +
+  swatches('marca', 'Color para marcar', '', trazo === 'fluor' ? { ...FLUOR, ...LAPIZ } : { ...LAPIZ, ...FLUOR }) +
+  (e.marcas?.length
+    ? '<div class="two quitar"><button data-act="borra">Quitar de lo elegido</button><button data-act="borratodo">Quitar todo</button></div>'
+    : '');
+/** Quita un trozo de las marcas; si se dice un trazo, solo de las de ese trazo. */
+const sinMarca = (ms: Marcado[], a: number, b: number, k?: Marcado['k']) =>
+  ms.flatMap((m) =>
+    (k && m.k !== k) || m.b <= a || m.a >= b
+      ? [m]
+      : [
+          { ...m, b: a },
+          { ...m, a: b },
+        ].filter((x) => x.a < x.b),
+  );
+function marcar(color: string) {
+  const e = E(),
+    t = trozoElegido();
+  if (e?.t !== 'text') return;
+  if (!t) return toast('Primero toca la palabra en el cuadro de texto.');
+  e.marcas = [...sinMarca(e.marcas ?? [], ...t, trazo), { a: t[0], b: t[1], k: trazo, color }];
+  touch(e);
+  commit();
+  panel();
+}
+/** Al escribir, las marcas siguen a sus palabras. */
+function correr(e: ElTexto, nuevoTexto: string) {
+  if (!e.marcas?.length) return;
+  const v = e.text;
+  let p = 0,
+    f = v.length;
+  while (p < v.length && p < nuevoTexto.length && v[p] === nuevoTexto[p]) p++;
+  const d = nuevoTexto.length - v.length;
+  while (f > p && f + d > p && v[f - 1] === nuevoTexto[f + d - 1]) f--;
+  e.marcas = e.marcas
+    .map((m) => ({
+      ...m,
+      a: m.a >= f ? m.a + d : Math.min(m.a, p),
+      b: m.b <= p ? m.b : m.b >= f ? m.b + d : p,
+    }))
+    .filter((m) => m.a < m.b);
+}
+for (const t of ['focusin', 'select', 'keyup', 'pointerup', 'input'])
+  $('panel').addEventListener(t, (ev) => {
+    if ((ev.target as Element).id !== 'f-text') return;
+    elegido = true;
+    requestAnimationFrame(() => {
+      const q = document.getElementById('que');
+      if (q) q.innerHTML = queMarco();
+    });
+  });
+
+/* La mesa */
+function ponerMesa(id: string | undefined) {
+  const k = id && id in MESAS ? id : 'cuero';
+  void pintarMesa(k).then((u) => {
+    document.body.dataset['mesa'] = k;
+    document.body.style.setProperty('--mesa', u ? `url(${u})` : 'none');
+  });
+}
+/** Pinta las muestras de una en una, para no parar la página. */
+async function muestrasDeMesa() {
+  for (const i of $('panel').querySelectorAll<HTMLElement>('[data-pinta]')) {
+    await new Promise((ok) => setTimeout(ok, 20));
+    const u = await pintarMesa(i.dataset['pinta']!);
+    if (u) i.style.backgroundImage = `url(${u})`;
+  }
+}
 const letras = () => P().els.filter((e) => sels.includes(e.id) && (e.t === 'text' || e.t === 'key'));
 /** Con varias cosas elegidas, un solo color para todas sus letras. */
 function colorDeVarios(): string {
@@ -854,40 +1060,25 @@ function tintar(c: string) {
 }
 function panel(t?: Vista): void {
   if (t) tab = t;
-  for (const k of ['add', 'edit', 'page', 'books'] as const)
+  for (const k of ['add', 'edit', 'page', 'mesa'] as const)
     $('tab-' + k).setAttribute('aria-selected', String(k === tab));
   const keep = document.activeElement?.id,
     y = $('panel').scrollTop,
     same = $('panel').dataset['v'] === tab + sels;
+  const caja = document.getElementById('f-text') as HTMLTextAreaElement | null,
+    cursor = same && caja ? ([caja.selectionStart, caja.selectionEnd] as const) : null;
+  if (!same) elegido = false;
   $('panel').innerHTML = VIEWS[tab]();
+  if (cursor) (document.getElementById('f-text') as HTMLTextAreaElement | null)?.setSelectionRange(...cursor);
   $('panel').dataset['v'] = tab + sels;
+  if (cursor && elegido) $('que').innerHTML = queMarco();
   $('panel').scrollTop = same ? y : 0;
   if (same && keep)
     $('panel')
       .querySelector<HTMLElement>('#' + CSS.escape(keep))
       ?.focus();
   fit();
-  if (tab === 'books') void list();
-}
-async function list() {
-  if (timer) await flush();
-  const all = await store.all(),
-    box = document.getElementById('list');
-  if (!box) return;
-  box.innerHTML = '';
-  for (const g of all.sort((a, b) => b.at - a.at)) {
-    const d = document.createElement('div');
-    d.className = 'book';
-    if (g.id === G.id) d.dataset['on'] = '1';
-    const a = document.createElement('button'),
-      b = document.createElement('button');
-    a.textContent = g.title || 'Sin título';
-    a.dataset['open'] = g.id;
-    b.textContent = 'Borrar';
-    b.dataset['kill'] = g.id;
-    d.append(a, b);
-    box.append(d);
-  }
+  if (tab === 'mesa') void muestrasDeMesa();
 }
 function open(g: Grimorio) {
   paso?.acabar();
@@ -900,6 +1091,7 @@ function open(g: Grimorio) {
   redo = [];
   last = snap();
   $i('titulo').value = G.title;
+  ponerMesa(G.mesa);
   draw();
   strip(true);
   hist();
@@ -931,23 +1123,32 @@ function go(i: number) {
   abierta = apertura(n, cur);
   sels = [];
   varios = false;
-  if (antes !== abierta && !matchMedia('(prefers-reduced-motion: reduce)').matches) flip(abierta > antes ? 1 : -1);
+  if (antes !== abierta && !matchMedia('(prefers-reduced-motion: reduce)').matches) flip(antes, abierta);
   draw();
   strip(true);
   panel();
 }
 const turn = (d: 1 | -1) => {
-  const i = vecina(G.pages.length, cur, d);
-  if (i !== null) go(i);
+  // En el móvil se ve una página cada vez
+  const i = movil() ? cur + d : vecina(G.pages.length, cur, d);
+  if (i !== null && i >= 0 && i < G.pages.length) go(i);
 };
 /** Donde entra una página nueva: detrás de la actual, pero siempre entre las tapas. */
 const slot = () => Math.min(cur + 1, G.pages.length - 1);
-/** Llena el hueco del final con una página en blanco del mismo papel que la de al lado. */
+/** Llena el hueco del final con una página en blanco. */
 function blankPage() {
   const at = G.pages.length - 1;
-  G.pages.splice(at, 0, page([], { paper: G.pages[at - 1]!.paper, blang: G.lang }));
+  G.pages.splice(at, 0, page([], { paper: papel(), blang: G.lang }));
   go(at);
   commit();
+}
+/** Cambia el cuero de una tapa. Si las dos eran iguales, lo siguen siendo. */
+function encuadernar(color: string) {
+  const a = G.pages[0]!,
+    z = G.pages.at(-1)!,
+    juntas = a.paper === z.paper && a !== z && esTapa(G.pages, cur);
+  P().paper = CUERO + color;
+  if (juntas) a.paper = z.paper = P().paper;
 }
 function choosePage() {
   panel('page');
@@ -975,6 +1176,17 @@ $('panel').addEventListener('input', (ev) => {
     return;
   }
   if (full === 'varios') return tintar(f.value);
+  if (full === 'marca') return;
+  if (full === 'op' || full === 'gasto' || full.startsWith('v.')) {
+    const c = full.replace('v.', '') as 'op' | 'gasto' | 'viejo',
+      v = f.type === 'checkbox' ? +f.checked : +f.value / 100;
+    for (const e of SEL()) {
+      e[c] = v;
+      touch(e);
+    }
+    if (f.type === 'range') $('o-' + full).textContent = f.value + ' %';
+    return;
+  }
   const pg = full.startsWith('p.'),
     k = pg ? full.slice(2) : full,
     e = pg ? undefined : E();
@@ -982,9 +1194,10 @@ $('panel').addEventListener('input', (ev) => {
   const v = f.type === 'checkbox' ? +f.checked : f.type === 'range' || k === 'cap' ? +f.value : f.value;
   if (k === 'cuero') return; // el cuero se rehace al soltar el selector
   if (pg && k === 'paper') {
-    P().paper = v === 'cuero' ? CUERO + '#5c1a27' : String(v);
+    P().paper = v === 'cuero' ? CUERO_NUEVO : String(v);
     return draw();
   }
+  if (e?.t === 'text' && k === 'text') correr(e, String(v));
   // Los nombres de campo del panel coinciden con las propiedades del elemento o de la página.
   Object.assign(e ?? P(), { [k]: v });
   if (e?.t === 'text' && e.vert) e.w = e.size * 1.25 * e.text.split('\n').length;
@@ -992,6 +1205,8 @@ $('panel').addEventListener('input', (ev) => {
   if (f.type === 'range') $('o-' + full).textContent = +(+v).toFixed(2) + (f.dataset['u'] ?? '');
   if (e) touch(e);
   else draw();
+  const dice = document.getElementById('dice');
+  if (dice && e?.t === 'circle') dice.innerHTML = loQueDice(e);
 });
 // «toggle» no sube por el árbol: se escucha en captura. Solo queda abierta una paleta.
 $('panel').addEventListener(
@@ -1011,14 +1226,15 @@ $('panel').addEventListener('change', (ev) => {
   const f = ev.target as HTMLInputElement,
     k = f.dataset['k'];
   if (!k) return;
+  if (k === 'marca') return marcar(f.value);
   if (k === 'p.cuero') {
-    P().paper = CUERO + f.value;
+    encuadernar(f.value);
     draw();
   }
   commit();
   if (
     f.type === 'color' ||
-    ['style', 'auto', 'vert', 'sym', 'cap', 'ul', 'tr', 'ref', 'p.border', 'p.paper'].includes(k)
+    ['viejo', 'v.viejo', 'auto', 'vert', 'sym', 'cap', 'ul', 'tr', 'ref', 'p.border', 'p.paper'].includes(k)
   )
     panel();
 });
@@ -1026,12 +1242,19 @@ $('panel').addEventListener('click', (ev) => {
   const b = (ev.target as Element).closest('button');
   if (!b) return;
   const d = b.dataset,
-    cx = (w: number) => (W - w) / 2 + (Math.random() - 0.5) * 40,
+    cx = (w: number) => {
+      const [x, ancho] = util(tapaDe(P()));
+      return x + (ancho - w) / 2 + (Math.random() - 0.5) * 30;
+    },
     cy = 300 + (Math.random() - 0.5) * 60;
   if (d['add']) {
     const m: Record<string, () => Elemento> = {
       texto: () => T(cx(320), cy, 320, 26, G.lang, 'Escribe aquí tu conjuro', { lh: 1.5 }),
-      runas: () => T(cx(420), cy, 420, 56, variante(G.lang), 'Poder', { align: 'center', color: 'sangre' }),
+      runas: () =>
+        T(cx(420), cy, 420, 56, variante(G.lang), 'Poder', {
+          align: 'center',
+          color: esTapa(G.pages, cur) ? 'oro' : LIBRO,
+        }),
       col: () => T(cx(30), 160, 27.5, 22, variante(G.lang), 'Escribe aquí', { vert: 1, cap: 1 }),
       titulo: () => T(cx(400), 90, 400, 48, 'gotica', 'Título', { wob: 0, cap: 1, align: 'center' }),
       nota: () => T(cx(220), cy, 220, 17, 'mano', 'Una nota al margen'),
@@ -1039,11 +1262,12 @@ $('panel').addEventListener('click', (ev) => {
     };
     return add(m[d['add']]!(), d['add'] !== 'key');
   }
-  if (d['circ']) return add(C(cx(340), 200, 340, d['circ'], { lang: G.lang }));
+  if (d['circ']) return add(C(cx(340), 200, 340, { lang: G.lang, inner: '' }));
   if (d['sym']) {
     return add(S(cx(80), cy, 80, d['sym']));
   }
   if (d['lang']) return pickLang(d['lang']);
+  if (d['col'] === 'marca') return marcar(d['v']!);
   if (d['col'] === 'varios') {
     tintar(d['v']!);
     commit();
@@ -1053,7 +1277,7 @@ $('panel').addEventListener('click', (ev) => {
     const pg = d['col'].startsWith('p.'),
       e = pg ? undefined : E();
     if (!pg && !e) return;
-    if (d['col'] === 'p.cuero') P().paper = CUERO + d['v'];
+    if (d['col'] === 'p.cuero') encuadernar(d['v']!);
     else Object.assign(e ?? P(), { [pg ? d['col'].slice(2) : d['col']]: d['v'] });
     if (e) touch(e);
     else draw();
@@ -1064,39 +1288,22 @@ $('panel').addEventListener('click', (ev) => {
   if (d['pick']) return varios ? toggle(d['pick']) : select(d['pick']);
   if (d['page']) {
     const at = slot();
-    G.pages.splice(at, 0, newPage(d['page'], G.lang));
+    G.pages.splice(at, 0, newPage(d['page'], G.lang, papel()));
     go(at);
     return commit();
   }
-  if (d['open']) {
-    if (d['open'] !== G.id) void swap(d['open']);
-    return;
+  if (d['trazo']) {
+    trazo = d['trazo'] as Marcado['k'];
+    return panel();
   }
-  if (d['kill']) {
-    if (!d['sure']) {
-      d['sure'] = '1';
-      b.textContent = '¿Seguro?';
-      return;
-    }
-    void kill(d['kill']);
-    return;
+  if (d['mesa']) {
+    G.mesa = d['mesa'];
+    ponerMesa(G.mesa);
+    save();
+    return panel();
   }
   if (d['act']) act(d['act']);
 });
-async function swap(id: string) {
-  await flush();
-  const g = (await store.all()).find((x) => x.id === id);
-  if (g) enter(clone(g));
-}
-async function kill(id: string) {
-  if (id === G.id) {
-    clearTimeout(timer);
-    timer = 0;
-  }
-  await store.remove(id);
-  if (id === G.id) return showMenu();
-  panel();
-}
 function act(a: string): void {
   const e = E(),
     es = SEL(),
@@ -1124,6 +1331,12 @@ function act(a: string): void {
   } else if (a === 'down' && es.length) {
     p.els = [...es, ...rest];
     draw();
+  } else if ((a === 'borra' || a === 'borratodo') && e?.t === 'text') {
+    const t = a === 'borra' ? trozoElegido() : ([0, e.text.length] as [number, number]);
+    if (!t) return toast('Primero toca la palabra en el cuadro de texto.');
+    e.marcas = sinMarca(e.marcas ?? [], ...t);
+    touch(e);
+    panel();
   } else if (a === 'seed' && e?.t === 'circle') {
     e.seed++;
     touch(e);
@@ -1144,10 +1357,7 @@ function act(a: string): void {
     G.pages.splice(cur, 1);
     G.pages.splice(j, 0, p);
     go(j);
-  } else if (a === 'menu') return void showMenu();
-  else if (a === 'exp') return void deliver(new Blob([JSON.stringify(G)], { type: 'application/json' }), file('json'));
-  else if (a === 'imp') return importar();
-  else if (a === 'img') return pick('image/*', image);
+  } else if (a === 'img') return pick('image/*', image);
   commit();
 }
 const importar = () =>
@@ -1254,7 +1464,7 @@ function wire(hoja: SVGSVGElement, lado: number) {
     } else if (!sels.includes(id)) select(id);
     const es = SEL(),
       fijos = [
-        HOJA,
+        margenes(),
         ...P()
           .els.filter((e) => !es.includes(e))
           .map(bounds),
@@ -1286,6 +1496,10 @@ function wire(hoja: SVGSVGElement, lado: number) {
     // Un clic con algo de temblor no debe mover nada.
     if (!g.moved && Math.hypot(dx, dy) < 3 * u) return;
     g.moved = true;
+    // En las tapas nada se mete en el lomo
+    const t = tapaDe(P()),
+      [x, w] = util(t);
+    if (t && g.caja[2] - g.caja[0] <= w) dx = Math.max(x - g.caja[0], Math.min(x + w - g.caja[2], dx));
     const b: Marco4 = [g.caja[0] + dx, g.caja[1] + dy, g.caja[2] + dx, g.caja[3] + dy],
       sx = free ? null : iman(b, 0, g.lineas[0], 5 * u),
       sy = free ? null : iman(b, 1, g.lineas[1], 5 * u);
@@ -1375,7 +1589,13 @@ $('strip').addEventListener('click', (ev) => {
   if (b.id === 'padd') choosePage();
   else go(+(b.dataset['p'] ?? 0));
 });
-for (const k of ['add', 'edit', 'page', 'books'] as const) $('tab-' + k).onclick = () => panel(k);
+for (const k of ['add', 'edit', 'page', 'mesa'] as const)
+  $('tab-' + k).onclick = () => {
+    // En el móvil, tocar la pestaña abierta esconde las herramientas y deja ver la página entera
+    const l = document.body.classList;
+    l.toggle('plegado', movil() && k === tab && !l.contains('plegado'));
+    panel(k);
+  };
 $('ant').onclick = () => turn(-1);
 $('sig').onclick = () => turn(1);
 $('undo').onclick = () => travel(undo, redo);
@@ -1462,9 +1682,9 @@ addEventListener('keydown', (ev) => {
 /* ---------- Descargas ---------- */
 // Dentro de claude.ai las descargas pasan por su propia API; en cualquier otra web se usa un enlace normal.
 const caps = window.claude?.use ? window.claude.use('downloads').catch(() => null) : null;
-const file = (x: string) =>
+const file = (x: string, titulo = G.title) =>
   (
-    G.title
+    titulo
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
       .replace(/[^\w -]/g, '')
@@ -1522,12 +1742,25 @@ async function build(pages: Pagina[], scale: number, bg: boolean) {
     symbols = new Map<string, Pixeles>();
   for (const p of pages) {
     const b = bg && p.paper !== 'blanco' ? await getPaper(p.paper) : null,
-      ink = inkFor(bg ? p.paper : 'blanco'),
-      items: PaginaPDF['items'] = [{ m: [1, 0, 0, 1, 0, 0], layers: border(p, ink, p.blang), img: null }];
+      tapa = tapaDe(p),
+      ink = bg ? tintaDe(p) : tintaDe({ ...p, paper: 'blanco' }),
+      items: PaginaPDF['items'] = [
+        {
+          m: [1, 0, 0, 1, 0, 0],
+          layers: [...(b && tapa ? bisagra(tapa) : []), ...border(p, ink, p.blang, tapa)],
+          img: null,
+        },
+      ];
     for (const e of p.els) {
       const o = el(e, ink, false);
       for (const l of o.layers) if (l.img) symbols.set(claveImagen(l.img), await getPixels(l.img));
-      items.push({ m: matrix(e, o.h), layers: o.layers, img: e.t === 'img' && G.imgs[e.src] ? await pix(e) : null });
+      items.push({
+        m: matrix(e, o.h),
+        layers: o.layers,
+        img: e.t === 'img' && G.imgs[e.src] ? await pix(e) : null,
+        op: e.op ?? 1,
+        ...(e.viejo && { clip: desgaste(e.id, e.w, o.h, e.gasto ?? 0.4) }),
+      });
     }
     out.push({ bg: b, items });
   }
@@ -1663,8 +1896,6 @@ function pickLang(k: string) {
   if (!e || !('lang' in e)) return;
   chooseLang(e.lang, e.t === 'text' ? e.text : e.t === 'circle' ? e.outer : 'abcd', usados(), e.t !== 'key', (l) => {
     e.lang = l;
-    // Al cambiar de idioma el círculo toma la forma del nuevo
-    if (e.t === 'circle') e.style = 'texto';
     touch(e);
     commit();
     panel();
@@ -1678,28 +1909,20 @@ let nuevo: { title: string; lang: string; paper: string; letra: string; adorno: 
 const deTapa = (campo: 'letra' | 'adorno', l: string) => {
   const v = nuevo![campo],
     i = inkFor(nuevo!.paper),
-    n = [
-      'oro',
-      'tinta',
-      'sangre',
-      'lapis',
-      'verde',
-      'sepia',
-      ...['fuego', 'magma', 'agua', 'rayo', 'naturaleza', 'mistico'].map((id) => PALETA[idElemento(id)]![1]),
-    ];
+    n = Object.keys(METALES);
   return `<div class="campo"><span>${l}</span><div class="cols">${n
     .map(
       (c) =>
-        `<button type="button" id="n-${campo}-${c.replace('#', '')}" data-tinta="${campo}" data-v="${c}" style="--c:${i(c)}" aria-label="${nombreColor(c)}" title="${nombreColor(c)}" aria-pressed="${c === v}"></button>`,
+        `<button type="button" id="n-${campo}-${c.replace('#', '')}" data-tinta="${campo}" data-v="${c}" style="--c:${muestraDe(i(c))}" aria-label="${nombreColor(c)}" title="${nombreColor(c)}" aria-pressed="${c === v}"></button>`,
     )
     .join(
       '',
     )}<input type="color" id="n-${campo}" data-tinta="${campo}" value="${i(v)}" aria-label="${l}: otro color" title="Otro color"${n.includes(v) ? '' : ' data-on'}></div></div>`;
 };
-const cover = (g: Pick<Grimorio, 'pages' | 'imgs'>) => {
-  ajenas = g.imgs;
+const cover = (g: Hojas) => {
+  ajeno = g;
   const h = mini(g.pages[0]!);
-  ajenas = null;
+  ajeno = null;
   return h;
 };
 const cuando = (t: number) =>
@@ -1714,7 +1937,12 @@ const covers = () => {
   if (v && nuevo)
     v.innerHTML = cover({ pages: [newCover(nuevo.title || 'Mi grimorio', nuevo.lang, nuevo.paper, nuevo)], imgs: {} });
 };
+const opciones = (g: Grimorio) =>
+  `<div class="ops"><button data-copia="${g.id}">Guardar copia</button><button data-quita="${g.id}">Borrar</button></div>`;
+const CREDITOS =
+  '<details class="creditos"><summary>Créditos</summary><p class="note">Alfabetos de fantasía: Pixel Sagas (Neale Davidson), Infernal de Tenka Digi, para uso personal no comercial; gigante, Ny Stormning de Cannot Into Space Fonts. Letras legibles: Caveat, Pirata One e IM Fell English. Proyecto de aficionados, sin relación con Wizards of the Coast.</p></details>';
 function paintMenu() {
+  ponerMesa(libros[0]?.mesa);
   const [u, ...otros] = libros,
     foco = document.activeElement?.id;
   if (nuevo) {
@@ -1723,7 +1951,6 @@ function paintMenu() {
       `<h1>Un libro nuevo</h1><div class="crear"><div class="tomo" id="previa"></div><form id="crear"><label>Título<input id="n-t" maxlength="80" placeholder="Mi grimorio" value="${esc(nuevo.title)}"></label>${F.lang('n', 'Idioma', nuevo.lang)}<div class="campo"><span>Color del cuero</span><div class="cols">${Object.entries(
         CUEROS,
       )
-        .slice(0, 7)
         .map(
           ([c, n]) =>
             `<button type="button" id="n-c-${c.slice(1)}" data-cuero="${c}" style="--c:${c}" aria-label="${n}" title="${n}" aria-pressed="${c === cuero}"></button>`,
@@ -1736,13 +1963,13 @@ function paintMenu() {
   } else
     $('inicio').innerHTML = `<h1>Taller de grimorios</h1><div class="mesa">${
       u
-        ? `<button class="carta" data-m="seguir"><span class="tomo" data-tapa="${u.id}"></span><b>Seguir con el último</b><span>${esc(u.title || 'Sin título')}</span><small>${cuando(u.at)}</small></button>`
+        ? `<div><button class="carta" data-m="seguir"><span class="tomo" data-tapa="${u.id}"></span><b>Seguir con el último</b><span>${esc(u.title || 'Sin título')}</span><small>${cuando(u.at)}</small></button>${opciones(u)}</div>`
         : ''
     }<button class="carta" data-m="nuevo"><span class="tomo vacio">+</span><b>Nuevo libro</b><span>Elige título, idioma y colores</span></button></div>${
       otros.length
-        ? `<h2>Tus otros grimorios (${otros.length})</h2><div class="balda">${otros.map((g) => `<div><button class="carta" data-abre="${g.id}"><span class="tomo" data-tapa="${g.id}"></span><span>${esc(g.title || 'Sin título')}</span></button><button class="quita" data-quita="${g.id}">Borrar</button></div>`).join('')}</div>`
+        ? `<h2>Tus otros grimorios (${otros.length})</h2><div class="balda">${otros.map((g) => `<div><button class="carta" data-abre="${g.id}"><span class="tomo" data-tapa="${g.id}"></span><span>${esc(g.title || 'Sin título')}</span></button>${opciones(g)}</div>`).join('')}</div>`
         : ''
-    }<div class="pie"><button data-m="ejemplo">Ver el libro de ejemplo</button><button data-m="copia">Abrir una copia</button></div><p class="note" id="aviso"></p>`;
+    }<div class="pie"><button data-m="ejemplo">Ver el libro de ejemplo</button><button data-m="copia">Abrir una copia</button></div><p class="note" id="aviso"></p>${CREDITOS}`;
   avisar();
   covers();
 }
@@ -1756,7 +1983,7 @@ const avisar = () => {
   a.textContent = {
     cuenta: 'Todos tus libros se guardan solos con esta página, en tu cuenta de Claude.',
     navegador: 'Todos tus libros se guardan solos en este navegador.',
-    nada: 'Aquí no se puede guardar: los libros se perderán al cerrar la página. Dentro de cada uno, en «Libros», puedes guardar una copia.',
+    nada: 'Aquí no se puede guardar: los libros se perderán al cerrar la página. Guarda una copia de los que quieras conservar.',
   }[sitio];
 };
 async function showMenu() {
@@ -1798,6 +2025,7 @@ function enter(g: Grimorio, estrena = false) {
   const pag = Math.max(1, marcapaginas(g.id) ?? g.pag ?? 1);
   $('inicio').hidden = true;
   document.querySelector('header')!.inert = document.querySelector('main')!.inert = false;
+  document.body.classList.toggle('plegado', movil());
   open(g);
   if (estrena) save();
   panel('add');
@@ -1816,7 +2044,9 @@ $('inicio').addEventListener('submit', (ev) => {
     title = nuevo.title.trim() || 'Mi grimorio',
     dentro = [newPage('portada', lang), newPage('blanca', lang)];
   for (const e of dentro[0]!.els) if (e.t === 'text' && e.text === 'Mi grimorio') e.text = title;
-  enter(bound(title, dentro, lang, paper, { letra, adorno }), true);
+  const g = bound(title, dentro, lang, paper, { letra, adorno });
+  if (libros[0]?.mesa) g.mesa = libros[0].mesa;
+  enter(g, true);
 });
 $('inicio').addEventListener('input', (ev) => {
   if (!nuevo) return;
@@ -1837,7 +2067,7 @@ $('inicio').addEventListener('click', (ev) => {
     abre = libros.find((g) => g.id === (m === 'seguir' ? libros[0]?.id : d['abre']));
   if (abre) return enter(clone(abre));
   if (m === 'nuevo') {
-    nuevo = { title: '', lang: 'pluma', paper: GRANATE, letra: 'oro', adorno: 'oro' };
+    nuevo = { title: '', lang: 'pluma', paper: CUERO_NUEVO, letra: 'oro', adorno: 'oro' };
     paintMenu();
     if (matchMedia('(hover:hover)').matches) $('n-t').focus();
   } else if (m === 'lista') {
@@ -1856,7 +2086,13 @@ $('inicio').addEventListener('click', (ev) => {
       nuevo!.lang = l;
       paintMenu();
     });
-  else if (d['quita']) {
+  else if (d['copia']) {
+    const g = libros.find((x) => x.id === d['copia']);
+    if (g)
+      void deliver(new Blob([JSON.stringify(g)], { type: 'application/json' }), file('json', g.title)).then((ok) => {
+        if (ok) toast('Copia guardada.');
+      });
+  } else if (d['quita']) {
     if (!d['sure']) {
       d['sure'] = '1';
       b.textContent = '¿Seguro?';

@@ -7,6 +7,7 @@ import {
   brush,
   center,
   clamp,
+  draconico,
   int,
   letter,
   pick,
@@ -899,7 +900,8 @@ function comun(...x: Args): Capa[] {
   l.linea += cir(0, 0, hub) + cir(0, 0, hub * 0.9);
   return l.capas((hub / U) * 0.95, 1.6);
 }
-export const POR_IDIOMA: Record<string, Trazador> = {
+const POR_IDIOMA: Record<string, Trazador> = {
+  Dracónico: draconico,
   Élfico: elfico,
   Enano: enano,
   Gnomo: gnomo,
@@ -916,3 +918,5 @@ export const POR_IDIOMA: Record<string, Trazador> = {
   'Habla profunda': profunda,
   'Común de los Reinos': comun,
 };
+/** El trazador de un idioma. Las letras normales usan el del común. */
+export const trazador = (idioma: string): Trazador => POR_IDIOMA[idioma] ?? comun;
