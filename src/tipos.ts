@@ -44,6 +44,10 @@ export interface Capa {
   fill?: string;
   stroke?: string;
   lw?: number;
+  /** Opacidad, de 0 a 1. */
+  op?: number;
+  /** Se funde con lo de debajo, como un rotulador. */
+  mul?: boolean;
 }
 export interface Dibujo {
   layers: Capa[];
@@ -59,6 +63,19 @@ export interface Caja {
 }
 interface Base extends Caja {
   id: string;
+  color: string;
+  /** Opacidad, de 0.05 a 1. */
+  op?: number;
+  /** Tinta gastada por los años: faltan trozos y se ve el papel. */
+  viejo?: Marca;
+  /** Cuánta tinta falta, de 0.1 a 0.9. */
+  gasto?: number;
+}
+/** Trozo del texto marcado con rotulador, raya, recuadro o círculo; b no entra. */
+export interface Marcado {
+  a: number;
+  b: number;
+  k: 'fluor' | 'sub' | 'caja' | 'circulo';
   color: string;
 }
 /** Casillas guardadas como 0 o 1. */
@@ -81,6 +98,7 @@ export interface ElTexto extends Base {
   wob: Marca;
   tr: Marca;
   vert: Marca;
+  marcas?: Marcado[];
 }
 export interface ElSimbolo extends Base {
   t: 'sym';
@@ -93,11 +111,9 @@ export interface ElCirculo extends Base {
   auto: Marca;
   /** Los símbolos conservan sus colores en vez de ir a una tinta. */
   full: Marca;
-  style: string;
   outer: string;
   inner: string;
   lang: string;
-  fig: string;
   node: string;
   center: string;
   color2: string;
@@ -138,6 +154,8 @@ export interface Grimorio {
   lang: string;
   /** Página en la que se dejó. */
   pag: number;
+  /** Mesa sobre la que se trabaja. */
+  mesa?: string;
   pages: Pagina[];
   imgs: Record<string, string>;
   at: number;

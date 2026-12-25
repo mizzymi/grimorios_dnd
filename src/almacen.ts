@@ -1,12 +1,13 @@
 // Guardado en este navegador y lectura segura de copias.
 import { ALFABETOS } from './alfabetos';
-import { FIG, SYM } from './art';
+import { SYM } from './art';
 import { DEL_SIMBOLO } from './elementos';
 import './letras';
 import { bajar, encolar, hayNube } from './nube';
-import { esPapel } from './papel';
-import { BORDERS, STYLES, book, newBack, newCover, page, uid } from './plantillas';
-import type { Elemento, Grimorio } from './tipos';
+import { LIBRO, METALES, esPapel } from './papel';
+import { BORDERS, book, newBack, newCover, page, uid } from './plantillas';
+import { LOMO } from './render';
+import type { Elemento, Grimorio, Marcado, Pagina } from './tipos';
 
 type Suelto = Record<string, unknown>;
 
@@ -106,8 +107,23 @@ export function upgrade(g: Grimorio): Grimorio {
   g.lang ??= 'pluma';
   g.pag ??= 1;
   if (g.v < 3) g.pages = [newCover(g.title || 'Grimorio'), ...g.pages, newBack()];
-  g.v = 3;
+  else if (g.v < 4) {
+    // Lo útil de las tapas empieza ahora en el pliegue: lo que llevaban se corre con ello
+    for (const e of g.pages[0]!.els) e.x += LOMO / 2;
+    for (const e of g.pages.at(-1)!.els) e.x -= LOMO / 2;
+    g.pages.slice(1, -1).forEach(detalles);
+  }
+  g.v = 4;
   return g;
+}
+
+/** Los adornos que iban en rojo de serie pasan a seguir el color del cuero. */
+function detalles(p: Pagina) {
+  for (const e of p.els) {
+    if (e.t === 'text' && e.capColor === 'sangre') e.capColor = LIBRO;
+    if (e.t === 'text' && e.ulColor === 'sangre') e.ulColor = LIBRO;
+    if (e.t === 'key' && e.color2 === 'sangre') e.color2 = LIBRO;
+  }
 }
 
 export function clean(raw: unknown): Grimorio {
@@ -118,7 +134,8 @@ export function clean(raw: unknown): Grimorio {
     of = (o: object, v: unknown, d: string) => (typeof v === 'string' && Object.hasOwn(o, v) ? v : d);
   const col = (v: unknown, d = 'tinta') =>
       typeof v === 'string' &&
-      /^(tinta|sangre|lapis|oro|verde|sepia|original|simbolo|igual|marco|#[0-9a-f]{6})$/i.test(v)
+      (Object.hasOwn(METALES, v) ||
+        /^(tinta|sangre|lapis|verde|sepia|original|simbolo|igual|marco|libro|#[0-9a-f]{6})$/i.test(v))
         ? v
         : d,
     imgs: Record<string, string> = {};
@@ -134,6 +151,9 @@ export function clean(raw: unknown): Grimorio {
       w: n(e['w'], 100, 5, 1500),
       rot: n(e['rot'], 0, -360, 360),
       color: col(e['color']),
+      op: n(e['op'], 1, 0.05, 1),
+      viejo: +!!e['viejo'],
+      gasto: n(e['gasto'], 0.4, 0.1, 0.9),
     };
     if (e['t'] === 'text')
       return {
@@ -152,6 +172,12 @@ export function clean(raw: unknown): Grimorio {
         wob: +!!e['wob'],
         tr: +!!e['tr'],
         vert: +!!e['vert'],
+        marcas: (Array.isArray(e['marcas']) ? (e['marcas'] as Suelto[]) : []).slice(0, 300).map((m) => ({
+          a: n(m['a'], 0, 0, 4000),
+          b: n(m['b'], 0, 0, 4000),
+          k: of({ fluor: 1, sub: 1, caja: 1, circulo: 1 }, m['k'], 'fluor') as Marcado['k'],
+          color: col(m['color'], '#fff04a'),
+        })),
       };
     if (e['t'] === 'sym' && typeof e['sym'] === 'string' && Object.hasOwn(SYM, e['sym']))
       return { ...b, t: 'sym', sym: e['sym'], lw: n(e['lw'], 2, 0.2, 12) };
@@ -161,11 +187,9 @@ export function clean(raw: unknown): Grimorio {
         t: 'circle',
         auto: e['auto'] === undefined ? 1 : +!!e['auto'],
         full: e['full'] === undefined ? 1 : +!!e['full'],
-        style: of(STYLES, e['style'], 'clasico'),
         outer: s(e['outer'], 400),
         inner: s(e['inner'], 400),
         lang: of(ALFABETOS, e['lang'], 'pluma'),
-        fig: of(FIG, e['fig'], 'nada'),
         node: of(SYM, e['node'], ''),
         center: e['center'] === 'letra' ? 'letra' : of(SYM, e['center'], ''),
         color2: col(e['color2']),
@@ -198,7 +222,8 @@ export function clean(raw: unknown): Grimorio {
         ),
       ),
     ),
-    v: n(g['v'], 1, 1, 3),
+    v: n(g['v'], 1, 1, 4),
+    mesa: s(g['mesa'], 20),
     lang: of(ALFABETOS, g['lang'], 'pluma'),
     imgs,
   };

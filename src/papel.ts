@@ -29,9 +29,70 @@ const tipo = (id: string): { a: RGB; b: RGB; edge: RGB; burn: number } => {
 };
 /** Color plano que resume un papel. */
 export const tono = (id: string) => `rgb(${tipo(id).b.map(Math.round).join(' ')})`;
+/** Tintas metálicas de las tapas: sus brillos, del más oscuro al más claro y vuelta. */
+export const METALES: Record<string, { name: string; brillo: [string, string, string, string] }> = {
+  oro: { name: 'Oro', brillo: ['#a8731c', '#e8b542', '#fff2ae', '#d29a2e'] },
+  plata: { name: 'Plata', brillo: ['#7f8893', '#c9d1da', '#ffffff', '#a4aeb9'] },
+  cobre: { name: 'Cobre', brillo: ['#8c3f1d', '#d87a4a', '#ffd2b0', '#b75c30'] },
+  bronce: { name: 'Bronce', brillo: ['#6f4a1c', '#b98645', '#f0cf93', '#95672c'] },
+  rosado: { name: 'Oro rosa', brillo: ['#a55f58', '#e6a797', '#ffe6dc', '#c98075'] },
+  rubi: { name: 'Rubí', brillo: ['#861730', '#e0415f', '#ffb8c4', '#b3243f'] },
+  esmeralda: { name: 'Esmeralda', brillo: ['#176046', '#3bb581', '#c2f7da', '#258a61'] },
+  zafiro: { name: 'Zafiro', brillo: ['#234a94', '#5b92ea', '#d0e4ff', '#3569c2'] },
+  amatista: { name: 'Amatista', brillo: ['#57358a', '#a77be6', '#ecdcff', '#7c52bd'] },
+};
+const apagar = (h: string) =>
+  '#' +
+  rgb(h)
+    .map((v) =>
+      Math.round(v * 0.62)
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('');
+/** Color plano de cada metal con sus brillos. Sobre cuero claro van más apagados para que se lean. */
+const LAMINAS: Record<'claro' | 'oscuro', Record<string, string>> = { claro: {}, oscuro: {} };
+export const BRILLOS = new Map<string, { id: string; brillo: string[] }>();
+for (const [k, m] of Object.entries(METALES)) {
+  const mate = m.brillo.map(apagar);
+  LAMINAS.oscuro[k] = m.brillo[1];
+  LAMINAS.claro[k] = mate[1]!;
+  BRILLOS.set(m.brillo[1], { id: 'm-' + k, brillo: m.brillo });
+  BRILLOS.set(mate[1]!, { id: 'n-' + k, brillo: mate });
+}
 const TINTAS: Record<'claro' | 'oscuro', Record<string, string>> = {
-  claro: { tinta: '#1b120c', sangre: '#a21a10', lapis: '#1f3f8f', oro: '#96690f', verde: '#2c5a34', sepia: '#6d4521' },
-  oscuro: { tinta: '#ece0c2', sangre: '#f0583f', lapis: '#86a8ff', oro: '#e5b94c', verde: '#86c48e', sepia: '#c79a68' },
+  claro: {
+    tinta: '#1b120c',
+    sangre: '#a21a10',
+    lapis: '#1f3f8f',
+    oro: '#96690f',
+    verde: '#2c5a34',
+    sepia: '#6d4521',
+    plata: '#6b7279',
+    cobre: '#96492a',
+    bronce: '#77572a',
+    rosado: '#a05650',
+    rubi: '#8e1730',
+    esmeralda: '#1c6647',
+    zafiro: '#234f91',
+    amatista: '#5f3d8c',
+  },
+  oscuro: {
+    tinta: '#ece0c2',
+    sangre: '#f0583f',
+    lapis: '#86a8ff',
+    oro: '#e5b94c',
+    verde: '#86c48e',
+    sepia: '#c79a68',
+    plata: '#c9d1da',
+    cobre: '#e08a5c',
+    bronce: '#c99a55',
+    rosado: '#eab0a4',
+    rubi: '#f0607a',
+    esmeralda: '#5fcf9a',
+    zafiro: '#7db0f5',
+    amatista: '#c09af0',
+  },
 };
 const luminance = (c: number[]) => {
   const [r, g, b] = c.map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)) as RGB;
@@ -43,10 +104,10 @@ const fondo = (paper: string) => {
   return luminance(t.a.map((v, i) => (v + t.b[i]!) / 2));
 };
 export const oscuro = (paper: string) => fondo(paper) < 0.2;
-function readable(hex: string, paper: string): string {
+function readable(hex: string, paper: string, claro = 2): string {
   const bg = fondo(paper),
     dark = bg < 0.2,
-    min = dark ? 4.5 : 2;
+    min = dark ? 4.5 : claro;
   const c = rgb(hex);
   let out: number[] = c;
   for (let k = 0; k <= 1; k += 0.04) {
@@ -57,13 +118,24 @@ function readable(hex: string, paper: string): string {
   return '#' + out.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
 }
 const DE_ELEMENTOS = new Set(Object.values(PALETA).flat());
-/** Los colores de los elementos se ajustan al papel; uno elegido a mano se respeta tal cual. */
-export const inkFor = (paper: string): Tinta => {
-  const t = oscuro(paper) ? TINTAS.oscuro : TINTAS.claro;
-  return (c) =>
-    c === ORIGINAL
-      ? c
-      : (t[c] ?? (/^#[0-9a-f]{6}$/i.test(c) ? (DE_ELEMENTOS.has(c) ? readable(c, paper) : c) : t['tinta']!));
+/** Color del cuero que manda en los detalles de dentro. */
+export const LIBRO = 'libro';
+export const CUERO0 = '#83392d';
+/**
+ * Tintas sobre un papel. Los colores de los elementos se ajustan a él; uno elegido a mano se respeta tal cual.
+ * «libro» sale del cuero de la portada, y sobre el cuero los metales brillan.
+ */
+export const inkFor = (paper: string, cuero = CUERO0): Tinta => {
+  const osc = oscuro(paper),
+    t = osc ? TINTAS.oscuro : TINTAS.claro,
+    lam = paper.startsWith(CUERO) ? LAMINAS[osc ? 'oscuro' : 'claro'] : {};
+  return (c) => {
+    if (c === ORIGINAL) return c;
+    if (c === LIBRO) return lam['oro'] ?? readable(cuero, paper, 3);
+    if (lam[c] ?? t[c]) return (lam[c] ?? t[c])!;
+    if (!/^#[0-9a-f]{6}$/i.test(c)) return t['tinta']!;
+    return DE_ELEMENTOS.has(c) ? readable(c, paper) : c;
+  };
 };
 
 /** Hilo que pinta los fondos, o null si aquí no se puede: entonces se pintan en la propia página. */

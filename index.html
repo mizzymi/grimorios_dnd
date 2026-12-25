@@ -41,7 +41,7 @@
     <meta name="twitter:card" content="summary_large_image" />
     <!--sitio-->
   </head>
-  <body>
+  <body data-mesa="cuero">
     <header inert>
       <div class="marca"><button id="menu" title="Volver al menú">Taller de grimorios</button></div>
       <input id="titulo" aria-label="Título del grimorio" maxlength="80" />
@@ -56,14 +56,14 @@
           <svg viewBox="0 0 24 24"><path d="M15 5L20 10L15 15M20 10H10A5.5 5.5 0 0 0 10 21H15" /></svg>
         </button>
         <button id="leer" aria-pressed="false" title="Muestra los textos en letras legibles">Leer</button>
-        <button id="pdf" class="main">Descargar PDF</button>
+        <button id="pdf" class="main"><span>Descargar </span>PDF</button>
       </div>
     </header>
     <main inert>
       <aside>
         <div class="tabs" role="tablist" aria-label="Herramientas">
           <button role="tab" id="tab-add">Añadir</button><button role="tab" id="tab-edit">Editar</button
-          ><button role="tab" id="tab-page">Página</button><button role="tab" id="tab-books">Libros</button>
+          ><button role="tab" id="tab-page">Página</button><button role="tab" id="tab-mesa">Mesa</button>
         </div>
         <div id="panel" role="tabpanel"></div>
       </aside>
@@ -128,10 +128,14 @@
         <p>
           En A4 o en A5, con el fondo de pergamino o sin él, por si prefieres imprimir sobre tu propio papel envejecido.
         </p>
-        <p class="legal">
-          Proyecto de aficionados para uso personal y no comercial, sin relación con Wizards of the Coast. Las letras de
-          fantasía son, en su mayoría, de Pixel Sagas (Neale Davidson).
-        </p>
+        <details class="creditos">
+          <summary>Créditos</summary>
+          <p class="note">
+            Alfabetos de fantasía: Pixel Sagas (Neale Davidson), Infernal de Tenka Digi, para uso personal no comercial;
+            gigante, Ny Stormning de Cannot Into Space Fonts. Letras legibles: Caveat, Pirata One, IM Fell English,
+            Alegreya Sans y Grenze Gotisch. Proyecto de aficionados, sin relación con Wizards of the Coast.
+          </p>
+        </details>
       </article>
     </section>
     <dialog id="idiomas" aria-labelledby="idi-t">

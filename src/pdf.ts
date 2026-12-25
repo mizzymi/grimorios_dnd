@@ -1,6 +1,7 @@
 // Escritor de PDF mínimo: trazados vectoriales, imágenes y opacidad. Sin dependencias.
 import { parse } from './art';
 import { claveImagen, type Pixeles } from './elementos';
+import { BRILLOS } from './papel';
 import type { Capa, Matriz } from './tipos';
 
 type Bytes = Uint8Array<ArrayBuffer>;
@@ -15,7 +16,15 @@ export interface ImagenPDF {
 }
 export interface PaginaPDF {
   bg: { jpg: Bytes; w: number; h: number } | null;
-  items: { m: Matriz; layers: Capa[]; img: ImagenPDF | null }[];
+  items: {
+    m: Matriz;
+    layers: Capa[];
+    img: ImagenPDF | null;
+    /** Opacidad de todo el dibujo. */
+    op?: number;
+    /** Trazado que lo recorta, con la regla «evenodd». */
+    clip?: string;
+  }[];
 }
 interface Opciones {
   /** Píxeles de los símbolos con imagen que usan las capas, por claveImagen. */
@@ -96,10 +105,55 @@ export async function makePDF({ symbols, title, width, height, scale, pages }: O
   const cat = ref(),
     tree = ref(),
     info = ref(),
-    gsMul = ref(),
     kids: number[] = [],
     imgs = new Map<string | Bytes, number>();
-  obj(gsMul, '<</Type/ExtGState/BM/Multiply>>');
+  // Opacidades y metales se declaran una vez y los usan todas las páginas
+  const estados = new Map<string, number>(),
+    laminas = new Map<string, number>();
+  const estado = (op: number, mul = false) => {
+    const k = `/G${Math.round(op * 100)}${mul ? 'm' : ''}`;
+    if (!estados.has(k)) {
+      const id = ref();
+      obj(id, `<</Type/ExtGState/ca ${n(op)}/CA ${n(op)}/BM/${mul ? 'Multiply' : 'Normal'}>>`);
+      estados.set(k, id);
+    }
+    return k + ' gs ';
+  };
+  const lamina = (id: string, brillo: string[]) => {
+    const k = '/' + id.replace('-', '');
+    if (!laminas.has(k)) {
+      const [a, b, c, d] = brillo as [string, string, string, string],
+        vuelta = [a, b, c, d],
+        cs = Array.from({ length: 17 }, (_, i) => vuelta[i % 4]!),
+        f = ref(),
+        p = ref();
+      obj(
+        f,
+        `<</FunctionType 3/Domain[0 1]/Bounds[${cs
+          .slice(1, -1)
+          .map((_, i) => n((i + 1) / 16))
+          .join(' ')}]/Encode[${cs
+          .slice(1)
+          .map(() => '0 1')
+          .join(' ')}]/Functions[${cs
+          .slice(1)
+          .map((x, i) => `<</FunctionType 2/Domain[0 1]/N 1/C0[${rgb(cs[i]!)}]/C1[${rgb(x)}]>>`)
+          .join('')}]>>`,
+      );
+      obj(
+        p,
+        `<</Type/Pattern/PatternType 2/Matrix[${n(scale)} 0 0 ${n(-scale)} 0 ${n(height * scale)}]/Shading<</ShadingType 2/ColorSpace/DeviceRGB/Coords[0 0 ${width} ${height}]/Extend[true true]/Function ${f} 0 R>>>>`,
+      );
+      laminas.set(k, p);
+    }
+    return k;
+  };
+  const tinta = (color: string, fill: boolean) => {
+    const m = BRILLOS.get(color.toLowerCase());
+    if (!m) return rgb(color) + (fill ? ' rg\n' : ' RG\n');
+    const k = lamina(m.id, m.brillo);
+    return fill ? `/Pattern cs ${k} scn\n` : `/Pattern CS ${k} SCN\n`;
+  };
   const jpegObj = (key: Bytes, w: number, h: number): number => {
     if (!imgs.has(key)) {
       const id = ref();
@@ -172,6 +226,8 @@ export async function makePDF({ symbols, title, width, height, scale, pages }: O
   };
   for (const p of pages) {
     const x = new Set<number>();
+    const res = ref(),
+      formas: number[] = [];
     let s = `${n(scale)} 0 0 ${n(-scale)} 0 ${n(height * scale)} cm\n1 J 1 j\n`;
     const draw = (id: number, w: number, h: number) => {
       x.add(id);
@@ -184,8 +240,14 @@ export async function makePDF({ symbols, title, width, height, scale, pages }: O
     }
     for (const it of p.items) {
       s += `q ${it.m.map((v) => String(Math.round(v * 1e5) / 1e5)).join(' ')} cm\n`;
+      const op = it.op ?? 1,
+        fuera = s;
+      // Un dibujo con varias piezas se vuelve transparente entero, no pieza a pieza
+      const grupo = op < 1 && !it.img;
+      if (grupo) s = '';
+      if (it.clip) s += ops(it.clip) + 'W* n\n';
       if (it.img) {
-        if (it.img.mul) s += '/GM gs ';
+        if (it.img.mul || op < 1) s += estado(op, it.img.mul);
         draw(await rgbaObj(it.img), it.img.dw, it.img.dh);
       }
       for (const l of it.layers) {
@@ -199,8 +261,22 @@ export async function makePDF({ symbols, title, width, height, scale, pages }: O
           }
         }
         if (!l.d) continue;
-        if (l.fill) s += rgb(l.fill) + ' rg\n' + ops(l.d) + 'f\n';
-        if (l.stroke) s += rgb(l.stroke) + ' RG ' + n(l.lw ?? 1) + ' w\n' + ops(l.d) + 'S\n';
+        const suelta = l.op !== undefined || l.mul;
+        if (suelta) s += 'q ' + estado(l.op ?? 1, l.mul);
+        if (l.fill) s += tinta(l.fill, true) + ops(l.d) + 'f\n';
+        if (l.stroke) s += tinta(l.stroke, false) + n(l.lw ?? 1) + ' w\n' + ops(l.d) + 'S\n';
+        if (suelta) s += 'Q\n';
+      }
+      if (grupo) {
+        const id = ref(),
+          [data, f] = await deflate(enc.encode('1 J 1 j\n' + s));
+        obj(
+          id,
+          `<</Type/XObject/Subtype/Form/BBox[-3000 -3000 4000 4000]/Group<</S/Transparency>>/Resources ${res} 0 R${f}>>`,
+          data,
+        );
+        formas.push(id);
+        s = fuera + estado(op) + `/F${id} Do\n`;
       }
       s += 'Q\n';
     }
@@ -210,7 +286,12 @@ export async function makePDF({ symbols, title, width, height, scale, pages }: O
     obj(c, `<<${f}>>`, data);
     obj(
       id,
-      `<</Type/Page/Parent ${tree} 0 R/MediaBox[0 0 ${n(width * scale)} ${n(height * scale)}]/Contents ${c} 0 R/Resources<</ExtGState<</GM ${gsMul} 0 R>>/XObject<<${[...x].map((i) => `/I${i} ${i} 0 R`).join('')}>>>>>>`,
+      `<</Type/Page/Parent ${tree} 0 R/MediaBox[0 0 ${n(width * scale)} ${n(height * scale)}]/Contents ${c} 0 R/Resources ${res} 0 R>>`,
+    );
+    const lista = (m: Iterable<[string, number]>) => [...m].map(([k, i]) => `${k} ${i} 0 R`).join('');
+    obj(
+      res,
+      `<</ExtGState<<${lista(estados)}>>/Pattern<<${lista(laminas)}>>/XObject<<${[...x].map((i) => `/I${i} ${i} 0 R`).join('')}${formas.map((i) => `/F${i} ${i} 0 R`).join('')}>>>>`,
     );
     kids.push(id);
   }
