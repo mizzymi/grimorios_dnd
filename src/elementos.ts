@@ -45,7 +45,7 @@ SYM[SELLO] = {
   name: 'Sello arcano',
   group: 'Sellos',
   w: 100,
-  h: (100 * 652) / 640,
+  h: (100 * 700) / 684,
   ...imagenes('sello'),
 };
 

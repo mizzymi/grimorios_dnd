@@ -289,8 +289,8 @@ const selloBox = () =>
   }</p><button data-act="${lacre() ? 'quitasello' : 'sella'}"${lacre() ? '' : ' class="main"'}>${lacre() ? 'Quitar el sello' : 'Hacer oficial'}</button></div></div>`;
 /** Estampa el sello abajo a la derecha de la primera página. */
 function estampar() {
-  const w = 190;
-  G.pages[1]!.els.push(S(W - 80 - w, H - 90 - w, w, SELLO, { rot: -8 }));
+  const w = 216;
+  G.pages[1]!.els.push(S(W - 66 - w, H - 76 - w, w, SELLO, { rot: -8 }));
   if (cur !== 1) go(1);
   else {
     draw();
