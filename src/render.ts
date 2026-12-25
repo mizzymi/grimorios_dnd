@@ -4,7 +4,7 @@ import { TAU, braid, cir, hash, place, poly, r2, ring, rng, star, tf } from './a
 import { brush, seg } from './circulos';
 import { trazador } from './circulosIdioma';
 import { destino } from './destino';
-import { DEL_SIMBOLO, PALETA } from './elementos';
+import { DEL_SIMBOLO, ORIGINAL, PALETA, SELLO, SOMBRAS } from './elementos';
 import { FALL, adv, alfabeto, glyph, moveLayer, mul, space, symH, symLayers } from './letras';
 import type {
   Caja,
@@ -342,6 +342,14 @@ function key(e: ElClave, ink: Tinta): Dibujo {
   };
 }
 
+/** La luz no cambia de sitio: gire como gire el sello, su sombra cae hacia la derecha de la página. */
+const sombrasDelSello = (e: Caja): Capa[] => {
+  const a = ((e.rot || 0) * Math.PI) / 180,
+    c = Math.cos(a),
+    s = Math.sin(a),
+    k = e.w / 100;
+  return SOMBRAS.flatMap(([id, x, y]) => symLayers(id, k * (c * x + s * y), k * (c * y - s * x), e.w, ORIGINAL));
+};
 export function el(e: Elemento, ink: Tinta, read = false): Dibujo {
   // Sin sus letras no se dibuja nada; al llegar se repinta.
   if ('lang' in e && !trazos(legible(e.lang, read))) return { layers: [], w: e.w, h: e.t === 'text' ? e.size : e.w };
@@ -349,7 +357,9 @@ export function el(e: Elemento, ink: Tinta, read = false): Dibujo {
   if (e.t === 'circle') return circle(e, ink, read);
   if (e.t === 'key') return key(e, ink);
   if (e.t === 'img') return { layers: [], w: e.w, h: e.h };
-  return { layers: symLayers(e.sym, 0, 0, e.w, ink(e.color)), w: e.w, h: symH(e.sym, e.w) };
+  const dibujo = symLayers(e.sym, 0, 0, e.w, ink(e.color));
+  if (e.sym === SELLO) dibujo.unshift(...sombrasDelSello(e));
+  return { layers: dibujo, w: e.w, h: symH(e.sym, e.w) };
 }
 export const matrix = (e: Caja, h: number): Matriz => {
   const a = ((e.rot || 0) * Math.PI) / 180,
