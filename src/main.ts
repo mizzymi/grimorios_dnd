@@ -19,6 +19,7 @@ import {
 } from './elementos';
 import { alfabeto, variante } from './letras';
 import { HUECO, apertura, esTapa, lados, nombre, vecina } from './libro';
+import logo from './logo.webp';
 import { MESAS, pintarMesa } from './mesas';
 import { BRILLOS, CUERO, CUERO0, LIBRO, METALES, TIPOS, getPaper, inkFor, oscuro, tono, type Fondo } from './papel';
 import { makePDF, type ImagenPDF, type PaginaPDF } from './pdf';
@@ -2240,15 +2241,16 @@ function paintMenu() {
     fit($('inicio'));
     if (foco) document.getElementById(foco)?.focus();
   } else
-    $('inicio').innerHTML = `<h1>Taller de grimorios</h1><div class="mesa">${
-      u
-        ? `<div><button class="carta" data-m="seguir"><span class="tomo" data-tapa="${u.id}"></span><b>Seguir con el último</b><span>${esc(u.title || 'Sin título')}</span><small>${cuando(u.at)}</small></button>${opciones(u)}</div>`
-        : ''
-    }<button class="carta" data-m="nuevo"><span class="tomo vacio">+</span><b>Nuevo libro</b><span>Elige título, idioma y colores</span></button></div>${
-      otros.length
-        ? `<h2>Tus otros grimorios (${otros.length})</h2><div class="balda">${otros.map((g) => `<div><button class="carta" data-abre="${g.id}"><span class="tomo" data-tapa="${g.id}"></span><span>${esc(g.title || 'Sin título')}</span></button>${opciones(g)}</div>`).join('')}</div>`
-        : ''
-    }<div class="pie"><button data-m="ejemplo">Ver el libro de ejemplo</button><button data-m="copia">Abrir una copia</button></div><p class="note" id="aviso"></p>${CREDITOS}`;
+    $('inicio').innerHTML =
+      `<h1><img src="${logo}" width="1053" height="183" alt="Grimorios Reimii"></h1><div class="mesa">${
+        u
+          ? `<div><button class="carta" data-m="seguir"><span class="tomo" data-tapa="${u.id}"></span><b>Seguir con el último</b><span>${esc(u.title || 'Sin título')}</span><small>${cuando(u.at)}</small></button>${opciones(u)}</div>`
+          : ''
+      }<button class="carta" data-m="nuevo"><span class="tomo vacio">+</span><b>Nuevo libro</b><span>Elige título, idioma y colores</span></button></div>${
+        otros.length
+          ? `<h2>Tus otros grimorios (${otros.length})</h2><div class="balda">${otros.map((g) => `<div><button class="carta" data-abre="${g.id}"><span class="tomo" data-tapa="${g.id}"></span><span>${esc(g.title || 'Sin título')}</span></button>${opciones(g)}</div>`).join('')}</div>`
+          : ''
+      }<div class="pie"><button data-m="ejemplo">Ver el libro de ejemplo</button><button data-m="copia">Abrir una copia</button></div><p class="note" id="aviso"></p>${CREDITOS}`;
   avisar();
   covers();
 }

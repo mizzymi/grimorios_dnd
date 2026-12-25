@@ -1,4 +1,4 @@
-# Taller de grimorios
+# Grimorios Reimii
 
 Web para crear grimorios de fantasía: páginas de pergamino con textos en dracónico, círculos mágicos y símbolos, que se descargan en PDF. Está hecha en TypeScript, sin servidor y sin dependencias en el navegador.
 
