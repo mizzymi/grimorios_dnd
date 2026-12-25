@@ -19,15 +19,25 @@ const LISTA: [archivo: string, nombre: string, ancho: number, alto: number, prim
   ['neutral', 'Neutral', 322, 860, '#3b3834', '#8a847e'],
 ];
 const FOTOS = import.meta.glob<string>('./simbolos/*.webp', { eager: true, query: '?url', import: 'default' });
+/** Las mismas imágenes reducidas al compilar (vite-imagetools). */
+const MINIS = import.meta.glob<string>('./simbolos/*.webp', {
+  eager: true,
+  query: '?h=224&format=webp&quality=80',
+  import: 'default',
+});
 
 /** El prefijo distingue estos ids de los de la primera versión, que ya no existen. */
 export const idElemento = (archivo: string) => 'el-' + archivo;
 export const ELEMENTOS = LISTA.map(([archivo]) => idElemento(archivo));
-for (const [archivo, name, w, h] of LISTA) {
-  const img = FOTOS[`./simbolos/${archivo}.webp`];
-  if (!img) throw new Error('Falta la imagen del símbolo ' + archivo);
-  SYM[idElemento(archivo)] = { name, group: 'Elementos', w: 100, h: (100 * h) / w, img };
+function imagenes(archivo: string) {
+  const img = FOTOS[`./simbolos/${archivo}.webp`],
+    // En la versión de un solo archivo no hay reducidas: se reutiliza la grande.
+    mini = import.meta.env.MODE === 'unico' ? img : MINIS[`./simbolos/${archivo}.webp`];
+  if (!img || !mini) throw new Error('Falta la imagen del símbolo ' + archivo);
+  return { img, mini };
 }
+for (const [archivo, name, w, h] of LISTA)
+  SYM[idElemento(archivo)] = { name, group: 'Elementos', w: 100, h: (100 * h) / w, ...imagenes(archivo) };
 
 /** El sello de lacre que hace oficial un libro. No sale entre los símbolos ni lo usan los círculos. */
 export const SELLO = 'sello-arcano';
@@ -42,7 +52,7 @@ for (const [id, archivo] of [[SELLO, 'sello'], ...SOMBRAS.map(([id]) => [id, id]
     group: 'Sellos',
     w: 100,
     h: (100 * 704) / 692,
-    img: FOTOS[`./simbolos/${archivo}.webp`]!,
+    ...imagenes(archivo),
   };
 
 /** Colores principales de cada símbolo, tomados de su dibujo: [primario, secundario]. */

@@ -15,7 +15,7 @@
   --paper2: #dcc18a;
   --tinta: #2a1a12;
   --escamas: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44'%3E%3Cg fill='none' stroke-width='1.4'%3E%3Cpath stroke='%233c0d18' d='M0 0Q2 17 22 22Q42 17 44 0M-22 22Q-20 39 0 44Q20 39 22 22Q24 39 44 44Q64 39 66 22'/%3E%3Cpath stroke='%23873440' stroke-width='.8' d='M0 2Q3 18 22 23.5Q41 18 44 2M0 45.5Q19 40 22 24.5Q25 40 44 45.5'/%3E%3C/g%3E%3C/svg%3E");
-  --goth: 'Grenze Gotisch', 'Pirata One', serif;
+  --goth: 'Grenze Gotisch', 'Grenze Gotisch provisional', serif;
 }
 * {
   box-sizing: border-box;
@@ -31,6 +31,7 @@ body {
   color: var(--ink);
   font:
     16px/1.4 'Alegreya Sans',
+    'Alegreya Sans provisional',
     system-ui,
     sans-serif;
   display: flex;
@@ -101,14 +102,16 @@ header {
   padding: 10px 18px;
   border-bottom: 4px double var(--acc);
 }
-h1 {
+h1,
+.marca {
   font: 500 38px/1 var(--goth);
   color: var(--acc);
   margin: 0;
   white-space: nowrap;
 }
 /* El oro del logo es oscuro: se aclara un poco para que se lea sobre el cuero */
-h1 img {
+h1 img,
+.marca img {
   display: block;
   width: auto;
   height: 46px;
@@ -1224,6 +1227,52 @@ dialog {
   outline: 3px solid #a3201a;
   outline-offset: 1px;
 }
+#inicio[aria-busy] {
+  cursor: progress;
+}
+/* Presentación de la web, debajo del menú */
+#sobre {
+  max-width: 860px;
+  margin: 56px auto 0;
+  padding-top: 8px;
+  border-top: 4px double var(--acc);
+  text-align: left;
+  font-size: 17px;
+}
+#sobre[hidden] {
+  display: none;
+}
+#sobre h3 {
+  margin: 18px 0 4px;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--ink);
+}
+#sobre p {
+  margin: 0 0 12px;
+}
+#sobre ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 10px 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#sobre li b {
+  display: block;
+  color: var(--acc);
+}
+#sobre .creditos {
+  max-width: none;
+  margin-top: 20px;
+}
+#sobre .creditos summary {
+  padding-left: 0;
+}
+.trozo {
+  display: contents;
+}
 #menu {
   min-height: 0;
   padding: 0;
@@ -1280,7 +1329,7 @@ dialog::backdrop {
   header {
     flex-wrap: wrap;
   }
-  h1 {
+  .marca {
     font-size: 32px;
   }
 }
@@ -1293,7 +1342,7 @@ dialog::backdrop {
     border-bottom-width: 1px;
     border-bottom-style: solid;
   }
-  h1:not(#inicio h1) {
+  .marca {
     display: none;
   }
   .acts {

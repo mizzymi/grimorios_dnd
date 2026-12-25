@@ -1,4 +1,5 @@
 // Convierte los elementos de una página en capas de trazado. Lo usan la pantalla y el PDF.
+import { trazos } from './alfabetos';
 import { TAU, braid, cir, hash, place, poly, r2, ring, rng, star, tf } from './art';
 import { brush, seg } from './circulos';
 import { trazador } from './circulosIdioma';
@@ -315,7 +316,7 @@ function circle(e: ElCirculo, ink: Tinta, read: boolean): Dibujo {
 
 // Tabla del alfabeto con su equivalencia.
 function key(e: ElClave, ink: Tinta): Dibujo {
-  const cs = [...'abcdefghijklmnopqrstuvwxyz0123456789'].filter((c) => alfabeto(e.lang).g[c]),
+  const cs = [...'abcdefghijklmnopqrstuvwxyz0123456789'].filter((c) => trazos(e.lang)?.[c]),
     n = 6,
     cw = e.w / n,
     ch = cw * 1.05;
@@ -326,10 +327,10 @@ function key(e: ElClave, ink: Tinta): Dibujo {
       y = Math.floor(i / n) * ch,
       g = glyph(e.lang, c)!,
       k = cw * 0.0005,
-      q = glyph(FALL, c.toUpperCase())!,
+      q = glyph(FALL, c.toUpperCase()),
       z = cw * 0.00026;
     d += tf(g.d, [k, 0, 0, k, x - (g.w * k) / 2, y + cw * 0.55]);
-    t += tf(q.d, [z, 0, 0, z, x - (q.w * z) / 2, y + cw * 0.92]);
+    if (q) t += tf(q.d, [z, 0, 0, z, x - (q.w * z) / 2, y + cw * 0.92]);
   });
   return {
     layers: [
@@ -350,6 +351,8 @@ const sombrasDelSello = (e: Caja): Capa[] => {
   return SOMBRAS.flatMap(([id, x, y]) => symLayers(id, k * (c * x + s * y), k * (c * y - s * x), e.w, ORIGINAL));
 };
 export function el(e: Elemento, ink: Tinta, read = false): Dibujo {
+  // Sin sus letras no se dibuja nada; al llegar se repinta.
+  if ('lang' in e && !trazos(legible(e.lang, read))) return { layers: [], w: e.w, h: e.t === 'text' ? e.size : e.w };
   if (e.t === 'text') return text(e, ink, read);
   if (e.t === 'circle') return circle(e, ink, read);
   if (e.t === 'key') return key(e, ink);
@@ -469,6 +472,7 @@ function marco(p: Pagina, ink: Tinta, lang: string, W: number): Capa[] {
     ];
   }
   if (kind === 'runas') {
+    if (!trazos(lang)) return [];
     const s = 13,
       k = s / 1000,
       m = 29,

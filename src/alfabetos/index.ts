@@ -1,70 +1,56 @@
-// Alfabetos disponibles. Para añadir un idioma: crea su .json con el tipo Alfabeto y apúntalo aquí.
-import type { Alfabeto } from '../tipos';
-import abisal from './abisal.json';
-import celestial from './celestial.json';
-import comun from './comun.json';
-import davek from './davek.json';
-import dethek from './dethek.json';
-import espruar from './espruar.json';
-import gigante from './gigante.json';
-import gnomo from './gnomo.json';
-import goblin from './goblin.json';
-import gotica from './gotica.json';
-import infernal from './infernal.json';
-import infracomun from './infracomun.json';
-import libro from './libro.json';
-import mano from './mano.json';
-import mediano from './mediano.json';
-import orco from './orco.json';
-import pluma from './pluma.json';
-import primordial from './primordial.json';
-import profunda from './profunda.json';
-import rellanic from './rellanic.json';
-import silvano from './silvano.json';
-import tallado from './tallado.json';
+// Descarga de los dibujos de las letras. Para añadir un idioma: crea su .json y apúntalo en fichas.ts.
+import type { Trazos } from '../tipos';
+import { ALFABETOS } from './fichas';
 
-// El orden es el del selector de idiomas.
-export const ALFABETOS = {
-  pluma,
-  tallado,
-  rellanic,
-  espruar,
-  davek,
-  dethek,
-  gnomo,
-  mediano,
-  gigante,
-  orco,
-  goblin,
-  infernal,
-  abisal,
-  celestial,
-  silvano,
-  primordial,
-  infracomun,
-  profunda,
-  comun,
-  mano,
-  gotica,
-  libro,
-} as unknown as Record<string, Alfabeto>;
+export { ALFABETOS, HABLANTES } from './fichas';
 
-/** Quién habla cada idioma. Sale en el selector y también sirve para buscar. */
-export const HABLANTES: Record<string, string> = {
-  Dracónico: 'Dragones, dracónidos y kobolds',
-  Élfico: 'Elfos y semielfos',
-  Enano: 'Enanos y duergar',
-  Gnomo: 'Gnomos e inventores',
-  Mediano: 'Medianos',
-  Gigante: 'Gigantes, ogros y goliats',
-  Orco: 'Orcos y semiorcos',
-  Goblin: 'Goblins, osgos y hobgoblins',
-  Infernal: 'Diablos y tiflins',
-  Abisal: 'Demonios',
-  Celestial: 'Ángeles y aasimars',
-  Silvano: 'Hadas y sátiros',
-  Primordial: 'Elementales y genios',
-  Infracomún: 'Drows y mercaderes de la Infraoscuridad',
-  'Habla profunda': 'Azotamentes y contempladores',
-  'Común de los Reinos': 'Casi todo el mundo en los Reinos Olvidados',
+const ARCHIVOS = import.meta.glob<{ g: Trazos }>('./*.json', { import: 'default' });
+const listos: Record<string, Trazos> = {},
+  bajando: Record<string, Promise<void> | undefined> = {},
+  pedidos = new Set<string>();
+let avisar = () => {};
+/** Función que repinta cuando llegan letras que hacían falta en un dibujo. */
+export const alLlegar = (f: () => void) => {
+  avisar = f;
 };
+
+const bajar = (id: string) =>
+  (bajando[id] ??= ARCHIVOS[`./${id}.json`]!()
+    .then(({ g }) => {
+      listos[id] = g;
+    })
+    .catch((e: unknown) => {
+      delete bajando[id]; // para poder reintentarlo
+      throw e;
+    }));
+/** Descarga los alfabetos que falten. Falla si no hay conexión. */
+export const cargar = async (ids: Iterable<string>): Promise<void> => {
+  await Promise.all([...new Set(ids)].filter((id) => Object.hasOwn(ALFABETOS, id)).map(bajar));
+};
+/** Dibujos de un alfabeto, o null si aún no están; en ese caso los pide y se avisa cuando llegan. */
+export function trazos(id: string): Trazos | null {
+  const g = listos[id];
+  if (g) return g;
+  if (!pedidos.has(id)) {
+    pedidos.add(id);
+    bajar(id).then(
+      () => {
+        pedidos.delete(id);
+        avisar();
+      },
+      (e: unknown) => {
+        pedidos.delete(id);
+        console.error(e);
+      },
+    );
+  }
+  return null;
+}
+/** Repite un dibujo hasta que no le falte ninguna letra. */
+export async function completo<R>(f: () => R): Promise<R> {
+  for (;;) {
+    const r = f();
+    if (!pedidos.size) return r;
+    await cargar(pedidos);
+  }
+}

@@ -1,9 +1,9 @@
 // Fondos de página generados en el navegador (sin imágenes externas).
-import { hash, rng } from './art';
 import { ORIGINAL, PALETA } from './elementos';
-import type { Azar, Tinta } from './tipos';
+import { H, W, pintar, type Encargo, type RGB } from './pergamino';
+import type { Respuesta } from './pergamino.worker';
+import type { Tinta } from './tipos';
 
-type RGB = [number, number, number];
 export interface Fondo {
   url: string;
   jpg: Uint8Array<ArrayBuffer>;
@@ -137,104 +137,40 @@ export const inkFor = (paper: string, cuero = CUERO0): Tinta => {
     return DE_ELEMENTOS.has(c) ? readable(c, paper) : c;
   };
 };
-const cache: Record<string, Promise<Fondo>> = {},
-  W = 1000,
-  H = 1415;
-function noise(R: Azar, cells: number) {
-  const w = cells,
-    h = Math.ceil(cells * 1.415),
-    c = Object.assign(document.createElement('canvas'), { width: w, height: h }),
-    x = c.getContext('2d')!,
-    d = x.createImageData(w, h);
-  for (let i = 0; i < w * h; i++) {
-    const v = R() * 255;
-    d.data.set([v, v, v, 255], i * 4);
-  }
-  x.putImageData(d, 0, 0);
-  return c;
-}
-/** Grano del cuero: bultitos con la luz arriba y la sombra abajo. */
-function grain(x: CanvasRenderingContext2D, R: Azar) {
-  x.lineWidth = 1.6;
-  for (let i = 0; i < 9000; i++) {
-    const a = R() * W,
-      b = R() * H,
-      r = 4 + R() * 6,
-      z = R() * 0.8;
-    x.strokeStyle = '#0000002e';
-    x.beginPath();
-    x.arc(a, b, r, z, z + 2.4);
-    x.stroke();
-    x.strokeStyle = '#ffffff12';
-    x.beginPath();
-    x.arc(a, b, r, z + 3.3, z + 5.2);
-    x.stroke();
-  }
-}
-async function make(id: string): Promise<Fondo> {
-  const t = tipo(id),
-    cuero = id.startsWith(CUERO),
-    R = rng(hash(id) + 5),
-    c = Object.assign(document.createElement('canvas'), { width: W, height: H }),
-    x = c.getContext('2d', { willReadFrequently: true })!;
-  x.fillStyle = '#808080';
-  x.fillRect(0, 0, W, H);
-  if (t.burn) {
-    x.imageSmoothingQuality = 'high';
-    for (const [n, a] of [
-      [4, 0.5],
-      [9, 0.45],
-      [22, 0.38],
-      [60, 0.28],
-      [170, 0.2],
-      [480, 0.16],
-    ] as const) {
-      x.globalAlpha = a;
-      x.drawImage(noise(R, n), -40, -40, W + 80, H + 80);
-    }
-    x.globalAlpha = 1;
-    const im = x.getImageData(0, 0, W, H),
-      p = im.data;
-    for (let y = 0, i = 0; y < H; y++)
-      for (let q = 0; q < W; q++, i += 4) {
-        const n = p[i]! / 255,
-          m = Math.min(1, Math.max(0, (n - 0.5) * 2.6 + 0.5)),
-          e = Math.min(q, W - q, y, H - y),
-          f = Math.min(1, t.burn * Math.exp(-(e + (n - 0.5) * 150) / 42)),
-          g = f < 0 ? 0 : f;
-        for (const k of [0, 1, 2] as const) {
-          const v = t.b[k] + (t.a[k] - t.b[k]) * m;
-          p[i + k] = v + (t.edge[k] - v) * g;
-        }
+
+/** Hilo que pinta los fondos, o null si aquí no se puede: entonces se pintan en la propia página. */
+let hilo: Worker | null = null;
+const espera: Record<string, { ok: (b: Blob) => void; no: (e: Error) => void }> = {};
+if (import.meta.env.MODE !== 'unico' && typeof Worker === 'function' && typeof OffscreenCanvas === 'function') {
+  try {
+    hilo = new Worker(new URL('./pergamino.worker.ts', import.meta.url), { type: 'module' });
+    hilo.onmessage = ({ data }: MessageEvent<Respuesta>) => {
+      if ('blob' in data) espera[data.id]?.ok(data.blob);
+      else espera[data.id]?.no(new Error(data.error));
+      delete espera[data.id];
+    };
+    hilo.onerror = () => {
+      hilo = null;
+      for (const [id, { no }] of Object.entries(espera)) {
+        delete espera[id];
+        no(new Error('No arranca el hilo de los fondos'));
       }
-    x.putImageData(im, 0, 0);
-    if (cuero) grain(x, R);
-    x.globalCompositeOperation = id === 'noche' ? 'screen' : 'multiply'; // fibras y manchas
-    x.strokeStyle = id === 'noche' ? '#1b1620' : '#d9bf90';
-    x.lineWidth = 1;
-    for (let i = 0; i < (cuero ? 0 : 240); i++) {
-      const a = R() * W,
-        b = R() * H,
-        l = 10 + R() * 40,
-        z = R() * 6;
-      x.globalAlpha = 0.35;
-      x.beginPath();
-      x.moveTo(a, b);
-      x.quadraticCurveTo(
-        a + (l / 2) * Math.cos(z),
-        b + (l / 2) * Math.sin(z) + 6,
-        a + l * Math.cos(z),
-        b + l * Math.sin(z),
-      );
-      x.stroke();
-    }
-  } else {
-    x.fillStyle = '#fff';
-    x.fillRect(0, 0, W, H);
+    };
+  } catch {
+    hilo = null;
   }
-  const blob = await new Promise<Blob>((ok, no) =>
-    c.toBlob((v) => (v ? ok(v) : no(new Error('Sin memoria para el fondo'))), 'image/jpeg', 0.86),
-  );
+}
+const enHilo = (e: Encargo) =>
+  new Promise<Blob>((ok, no) => {
+    if (!hilo) return no(new Error('Sin hilo'));
+    espera[e.id] = { ok, no };
+    hilo.postMessage(e);
+  });
+async function make(id: string): Promise<Fondo> {
+  const { a, b, edge, burn } = tipo(id),
+    e: Encargo = { id, cuero: id.startsWith(CUERO), a, b, edge, burn },
+    blob = await enHilo(e).catch(() => pintar(e));
   return { url: URL.createObjectURL(blob), jpg: new Uint8Array(await blob.arrayBuffer()), w: W, h: H };
 }
+const cache: Record<string, Promise<Fondo>> = {};
 export const getPaper = (id: string): Promise<Fondo> => (cache[id] ??= make(id));

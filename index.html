@@ -2,26 +2,54 @@
 <html lang="es">
   <head>
     <meta charset="utf-8" />
-    <title>Grimorios Reimii</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Grimorios Reimii: crea tu libro de hechizos de D&amp;D en PDF</title>
+    <meta
+      name="description"
+      content="Crea gratis tu grimorio de D&amp;D en élfico, dracónico, enano y 13 idiomas más, con círculos mágicos y símbolos, y descárgalo en PDF listo para imprimir."
+    />
     <meta
       name="claude:search"
       content="Editor para crear grimorios de fantasía: páginas de pergamino con textos en alfabeto dracónico, círculos mágicos, símbolos arcanos y marcos. Se ve como un libro de cuero abierto por dos páginas, con portada y contraportada, y las hojas pasan con animación. Se colocan los elementos arrastrándolos sobre la página y el libro se descarga en PDF. Editor de libros de hechizos, spellbook maker, página de conjuros de rol."
     />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <link rel="icon" href="/favicon.png" type="image/png" sizes="96x96" />
-    <link rel="apple-touch-icon" href="/icono-180.png" />
+    <meta name="theme-color" content="#5c1a27" />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="preload" href="/src/logo.webp" as="image" type="image/webp" fetchpriority="high" />
     <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Grenze+Gotisch:wght@500&display=swap"
+      rel="preload"
+      href="/node_modules/@fontsource/grenze-gotisch/files/grenze-gotisch-latin-500-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
     />
+    <link
+      rel="preload"
+      href="/node_modules/@fontsource/alegreya-sans/files/alegreya-sans-latin-400-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Grimorios Reimii" />
+    <meta property="og:locale" content="es_ES" />
+    <meta property="og:title" content="Grimorios Reimii: crea tu libro de hechizos de D&amp;D" />
+    <meta
+      property="og:description"
+      content="Escribe en 16 idiomas de fantasía, dibuja círculos mágicos que nacen de tus palabras y descarga tu grimorio en PDF."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <!--sitio-->
   </head>
-  <body>
-    <header>
-      <h1>
+  <body data-mesa="cuero">
+    <header inert>
+      <div class="marca">
         <button id="menu" title="Volver al menú">
           <img src="/src/logo.webp" width="1053" height="183" alt="Grimorios Reimii" />
         </button>
-      </h1>
+      </div>
       <input id="titulo" aria-label="Título del grimorio" maxlength="80" />
       <div class="acts">
         <button id="menu2" aria-label="Menú" title="Volver al menú">
@@ -37,7 +65,7 @@
         <button id="pdf" class="main"><span>Descargar </span>PDF</button>
       </div>
     </header>
-    <main>
+    <main inert>
       <aside>
         <div class="tabs" role="tablist" aria-label="Herramientas">
           <button role="tab" id="tab-add">Añadir</button><button role="tab" id="tab-edit">Editar</button
@@ -63,7 +91,59 @@
         </div>
       </section>
     </main>
-    <section id="inicio" aria-label="Menú de inicio" hidden></section>
+    <section id="inicio" aria-label="Menú de inicio">
+      <!-- src/main.ts rehace «menu-in» con los libros guardados; aquí está lo que ve quien entra por primera vez. -->
+      <div id="menu-in">
+        <h1><img src="/src/logo.webp" width="1053" height="183" alt="Grimorios Reimii" /></h1>
+        <div class="mesa">
+          <button class="carta" data-m="nuevo">
+            <span class="tomo vacio">+</span><b>Nuevo libro</b><span>Elige título, idioma y colores</span>
+          </button>
+        </div>
+        <div class="pie">
+          <button data-m="ejemplo">Ver el libro de ejemplo</button><button data-m="copia">Abrir una copia</button>
+        </div>
+        <p class="note" id="aviso">&nbsp;</p>
+      </div>
+      <noscript><p class="note">Para crear un grimorio hace falta activar JavaScript en el navegador.</p></noscript>
+      <article id="sobre">
+        <h2>Crea tu propio libro de hechizos de D&amp;D</h2>
+        <p>
+          Escribe en español y cada letra se convierte en su runa. Coloca conjuros, círculos mágicos y símbolos sobre
+          páginas de pergamino, encuadérnalos con tapas de cuero y descarga el grimorio en PDF para imprimirlo o
+          llevarlo a la partida.
+        </p>
+        <h2>Idiomas de fantasía que puedes escribir</h2>
+        <ul>
+          <!--idiomas-->
+        </ul>
+        <h2>Círculos mágicos que nacen de tus palabras</h2>
+        <p>
+          Cada idioma tiene su forma de círculo y cada texto da un dibujo distinto. Palabras como fuego, tormenta o
+          sombra ponen su elemento en el centro: hay trece, de agua y hielo a magma y luz.
+        </p>
+        <h2>Preguntas frecuentes</h2>
+        <h3>¿Hace falta crear una cuenta?</h3>
+        <p>No. Entras y empiezas: no hay que registrarse ni instalar nada.</p>
+        <h3>¿Traduce de verdad al élfico o al dracónico?</h3>
+        <p>
+          Cambia el alfabeto letra a letra, así que cualquiera con la tabla puede descifrarlo. Puedes añadir esa tabla
+          al grimorio, o una traducción pequeña debajo de cada texto.
+        </p>
+        <h3>¿En qué tamaño se imprime?</h3>
+        <p>
+          En A4 o en A5, con el fondo de pergamino o sin él, por si prefieres imprimir sobre tu propio papel envejecido.
+        </p>
+        <details class="creditos">
+          <summary>Créditos</summary>
+          <p class="note">
+            Alfabetos de fantasía: Pixel Sagas (Neale Davidson), Infernal de Tenka Digi, para uso personal no comercial;
+            gigante, Ny Stormning de Cannot Into Space Fonts. Letras legibles: Caveat, Pirata One, IM Fell English,
+            Alegreya Sans y Grenze Gotisch. Proyecto de aficionados, sin relación con Wizards of the Coast.
+          </p>
+        </details>
+      </article>
+    </section>
     <dialog id="idiomas" aria-labelledby="idi-t">
       <div class="cab">
         <h2 id="idi-t">Elige el idioma</h2>

@@ -1,5 +1,5 @@
 // Acceso a las letras y a los símbolos, ya como trazados.
-import { ALFABETOS } from './alfabetos';
+import { ALFABETOS, trazos } from './alfabetos';
 import { SYM, TAU, place, poly, tf } from './art';
 import { ELEMENTOS } from './elementos';
 import type { Alfabeto, Capa, Letra, Matriz, Simbolo } from './tipos';
@@ -16,13 +16,14 @@ const TILDE = 'M-90 0C-70 -70 -30 -70 0 -35C30 0 70 0 90 -70L70 -80C50 -40 30 -4
 
 // Busca el trazo de una letra; si el alfabeto no la tiene, usa la letra sin tilde o la imprenta.
 export function glyph(lang: string, ch: string): Letra | null {
-  const f = alfabeto(lang);
-  let g = f.g[ch] || f.g[ch.toLowerCase()];
+  const f = trazos(lang);
+  if (!f) return null;
+  let g = f[ch] || f[ch.toLowerCase()];
   if (g) return { w: g[0], d: g[1] };
   const base = ch.normalize('NFD')[0]!.toLowerCase();
-  g = f.g[base];
+  g = f[base];
   if (g) return { w: g[0], d: g[1] + (/ñ/i.test(ch) ? tf(TILDE, [1, 0, 0, 1, g[0] / 2, -690]) : '') };
-  g = alfabeto(FALL).g[ch];
+  g = trazos(FALL)?.[ch];
   return g ? { w: g[0] + 60, d: tf(g[1], [1, 0, 0, 1, 30, 0]) } : null;
 }
 export const space = (lang: string) => alfabeto(lang).s;
