@@ -19,26 +19,12 @@ import {
 } from './elementos';
 import { alfabeto, variante } from './letras';
 import { HUECO, apertura, esTapa, lados, nombre, vecina } from './libro';
+import ejemplo from './ejemplo.json';
 import logo from './logo.webp';
 import { MESAS, pintarMesa } from './mesas';
 import { BRILLOS, CUERO, CUERO0, LIBRO, METALES, TIPOS, getPaper, inkFor, oscuro, tono, type Fondo } from './papel';
 import { makePDF, type ImagenPDF, type PaginaPDF } from './pdf';
-import {
-  BORDERS,
-  C,
-  PAGES,
-  S,
-  T,
-  CUERO_NUEVO,
-  PAPEL,
-  bound,
-  keyEl,
-  newCover,
-  newPage,
-  page,
-  sample,
-  uid,
-} from './plantillas';
+import { BORDERS, C, PAGES, S, T, CUERO_NUEVO, PAPEL, bound, keyEl, newCover, newPage, page, uid } from './plantillas';
 import { H, MARCO, W, bisagra, border, el, matrix, util, type Tapa } from './render';
 import type {
   Capa,
@@ -1883,7 +1869,10 @@ function pegar(datos: string): boolean {
   const caja = union(es.map(bounds)),
     [x, w] = util(tapaDe(P())),
     dx = Math.max(x - caja[0], Math.min(0, x + w - caja[2]));
-  for (const e of es) e.x += dx;
+  for (const e of es) {
+    e.id = uid();
+    e.x += dx;
+  }
   while (es.some((e) => L.some((o) => o.t === e.t && Math.abs(o.x - e.x) < 1 && Math.abs(o.y - e.y) < 1)))
     for (const e of es) {
       e.x += 16;
@@ -2354,7 +2343,7 @@ $('inicio').addEventListener('click', (ev) => {
   } else if (m === 'lista') {
     nuevo = null;
     paintMenu();
-  } else if (m === 'ejemplo') enter(sample(), true);
+  } else if (m === 'ejemplo') enter(clean(ejemplo), true);
   else if (m === 'copia') importar();
   else if (d['cuero'] && nuevo) {
     nuevo.paper = CUERO + d['cuero'];

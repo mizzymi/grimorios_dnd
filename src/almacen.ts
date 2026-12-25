@@ -143,9 +143,16 @@ export function clean(raw: unknown): Grimorio {
   for (const [k, v] of Object.entries(g['imgs'] || {}))
     if (/^\w+$/.test(k) && typeof v === 'string' && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v))
       imgs[k] = v;
+  // El id decide por dónde se gasta la tinta: una copia lo conserva para verse igual
+  const vistos = new Set<string>(),
+    propio = (v: unknown) => {
+      const id = typeof v === 'string' && /^\w{1,24}$/.test(v) && !vistos.has(v) ? v : uid();
+      vistos.add(id);
+      return id;
+    };
   const fix = (e: Suelto): Elemento | undefined => {
     const b = {
-      id: uid(),
+      id: propio(e['id']),
       x: n(e['x'], 50),
       y: n(e['y'], 50),
       w: n(e['w'], 100, 5, 1500),
