@@ -114,7 +114,9 @@ addEventListener('pagehide', () => {
 
 /* ---------- Dibujo ---------- */
 // Cuando termina de prepararse un símbolo a una tinta, se repinta.
+let tanda = 0; // sube cuando llega una imagen que faltaba
 const refresh = () => {
+  tanda++;
   if (!$('inicio').hidden) void covers();
   if (!G) return;
   draw();
@@ -197,9 +199,9 @@ const loadPaper = (id: string) =>
       refresh();
     }
   });
-const group = (e: Elemento, p: Pagina, id: boolean) => {
-  const b = body(e, p, read && id);
-  return `<g ${id ? `class="el" data-id="${e.id}"` : ''} transform="matrix(${matrix(e, b.o.h).join(' ')})">${b.h}</g>`;
+const group = (e: Elemento, p: Pagina) => {
+  const b = body(e, p, false);
+  return `<g transform="matrix(${matrix(e, b.o.h).join(' ')})">${b.h}</g>`;
 };
 // Los dos lados del libro. «svg» es la hoja en la que se está trabajando.
 let svg: SVGSVGElement;
@@ -213,8 +215,26 @@ const vista = () => lados(G.pages.length, apertura(G.pages.length, cur));
 let abierta = 1;
 let paso: { quieto: number; acabar: () => void } | null = null;
 const LADO = `<svg class="hoja" viewBox="0 0 ${W} ${H}" role="group"><g class="g-back"></g><g class="g-els" style="isolation:auto"></g><g class="g-sel"></g><g class="g-guias" pointer-events="none"></g></svg><i class="pliegue"></i><button class="nueva">Añadir una página aquí</button>`;
+/** Lo que tiene pintado cada grupo. Lo que no cambia se deja como está: rehacerlo parpadea. */
+const puesto = new WeakMap<Element, string>();
+const pinta = (g: Element, h: string) => {
+  if (puesto.get(g) === h) return;
+  g.innerHTML = h;
+  puesto.set(g, h);
+};
+/** Pasa lo pintado de una cara a otra sin rehacerlo. */
+const trasvasar = (de: HTMLElement, a: HTMLElement) => {
+  for (const k of ['.g-back', '.g-els']) {
+    const x = de.querySelector(k)!,
+      y = a.querySelector(k)!;
+    y.replaceChildren(...x.childNodes);
+    puesto.set(y, puesto.get(x) ?? '');
+    puesto.delete(x);
+  }
+  a.className = de.className;
+};
 /** Pinta una página en un lado del libro, o en una cara de la hoja que se está pasando. */
-function side(c: HTMLElement, i: number | null, live: boolean) {
+function side(c: HTMLElement, i: number | null) {
   const p = i === null ? null : i === HUECO ? page([], { paper: papel() }) : G.pages[i]!;
   c.classList.toggle('nada', !p);
   c.classList.toggle('hueco', i === HUECO);
@@ -222,8 +242,24 @@ function side(c: HTMLElement, i: number | null, live: boolean) {
   if (!p) return;
   const h = c.querySelector('.hoja')!;
   h.setAttribute('aria-label', i === HUECO ? 'Hoja en blanco' : nombre(G.pages, i!));
-  h.querySelector('.g-back')!.innerHTML = back(p);
-  h.querySelector('.g-els')!.innerHTML = p.els.map((e) => group(e, p, live)).join('');
+  pinta(h.querySelector('.g-back')!, back(p));
+  const cont = h.querySelector('.g-els')!,
+    hay = new Map([...cont.children].map((g) => [g.getAttribute('data-id'), g]));
+  p.els.forEach((e, j) => {
+    const b = body(e, p, read),
+      m = `matrix(${matrix(e, b.o.h).join(' ')})`;
+    let g = hay.get(e.id);
+    hay.delete(e.id);
+    if (!g) {
+      g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      g.setAttribute('class', 'el');
+      g.setAttribute('data-id', e.id);
+    }
+    if (g.getAttribute('transform') !== m) g.setAttribute('transform', m);
+    pinta(g, b.h);
+    if (cont.children[j] !== g) cont.insertBefore(g, cont.children[j] ?? null);
+  });
+  for (const g of hay.values()) g.remove();
 }
 function draw(): void {
   seal();
@@ -242,7 +278,7 @@ function draw(): void {
   const v = vista(),
     n = G.pages.length;
   caras.forEach((c, k) => {
-    if (paso?.quieto !== k) side(c, v[k]!, true);
+    if (paso?.quieto !== k) side(c, v[k]!);
   });
   // El canto crece con las hojas que quedan a cada lado.
   const b = $('libro'),
@@ -290,17 +326,30 @@ function flip(de: number, a: number): void {
     todo = dura + (n - 1) * pausa,
     anims: Animation[] = [],
     giran: HTMLElement[] = [];
+  let ultima = caras[1 - from]!;
   for (let j = 0; j < n; j++) {
     const hoja = document.createElement('div'),
-      old = caras[from]!.cloneNode(true) as HTMLElement,
-      next = caras[1 - from]!.cloneNode(true) as HTMLElement;
-    old.querySelector('.g-sel')!.innerHTML = '';
-    next.querySelector('.g-sel')!.innerHTML = '';
-    if (j) side(old, lados(N, ap[j]!)[from]!, false);
-    side(next, lados(N, ap[j + 1]!)[1 - from]!, false);
+      [old, next] = [from, 1 - from].map((k) => {
+        const c = document.createElement('div');
+        c.className = caras[k]!.className;
+        c.innerHTML = LADO;
+        for (const x of ['width', 'height']) c.querySelector('.hoja')!.setAttribute(x, hojas[k]!.getAttribute(x)!);
+        return c;
+      }) as unknown as [HTMLElement, HTMLElement];
+    // La hoja que se levanta es la que ya se veía, y no una copia
+    if (j) side(old, lados(N, ap[j]!)[from]!);
+    else trasvasar(caras[from]!, old);
+    side(next, lados(N, ap[j + 1]!)[1 - from]!);
+    ultima = next;
     hoja.className = 'girando ' + (dir > 0 ? 'der' : 'izq');
+    // Al abrir o cerrar el libro, lo que gira es la tapa con su canto
+    hoja.classList.toggle(
+      'cubierta',
+      [old, next].some((c) => c.classList.contains('tapa')),
+    );
+    if (j) old.classList.remove('activa');
+    next.classList.remove('activa');
     for (const c of [old, next]) {
-      c.classList.remove('activa');
       c.insertAdjacentHTML('beforeend', '<i class="sombra"></i>');
       hoja.append(c);
     }
@@ -320,13 +369,17 @@ function flip(de: number, a: number): void {
     );
     for (const x of hoja.querySelectorAll('.sombra')) x.animate([{ opacity: 0 }, { opacity: 1 }, { opacity: 0 }], t);
   }
+  $('libro').classList.add('gira');
   $('libro').style.setProperty('--pasa', todo + 'ms');
   if (zoom <= 1) $('stage').classList.add('pasando');
   const acabar = () => {
     if (paso?.acabar !== acabar) return;
     paso = null;
+    trasvasar(ultima, caras[1 - from]!);
+    caras[1 - from]!.classList.remove('dorso');
     for (const x of anims) x.cancel();
     for (const x of giran) x.remove();
+    $('libro').classList.remove('gira');
     $('libro').style.removeProperty('--pasa');
     $('stage').classList.remove('pasando');
     draw();
@@ -340,7 +393,7 @@ function touch(e: Elemento): void {
   if (!g) return draw();
   const b = body(e, P(), read);
   g.setAttribute('transform', `matrix(${matrix(e, b.o.h).join(' ')})`);
-  g.innerHTML = b.h;
+  pinta(g, b.h);
   marks();
 }
 const AZUL = '#2f6bff';
@@ -397,7 +450,8 @@ function marks(): void {
     `<g transform="matrix(${matrix(e, h).join(' ')})"><rect width="${w}" height="${h}" fill="none" stroke="${a}" stroke-width="${1.5 * u}" stroke-dasharray="${5 * u} ${4 * u}" pointer-events="none"/><path d="M${w / 2} ${top < 0 ? 0 : h}L${w / 2} ${top}" stroke="${a}" stroke-width="${1.5 * u}"/>${dot('rot', w / 2, top, 'grab')}${e.t === 'text' && !e.vert ? dot('w', w, h / 2, 'ew-resize') : ''}${dot('s', w, h, 'nwse-resize')}</g>`;
 }
 const mini = (p: Pagina) =>
-  `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">${back(p)}${p.els.map((e) => group(e, p, false)).join('')}</svg>`;
+  `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">${back(p)}${p.els.map((e) => group(e, p)).join('')}</svg>`;
+const quieto = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 let st = 0,
   arrastrando = false; // con una miniatura en el aire no se rehace la tira
 const strip = (now = false) => {
@@ -405,14 +459,40 @@ const strip = (now = false) => {
   st = window.setTimeout(
     () => {
       if (arrastrando) return strip();
-      $('strip').innerHTML =
-        G.pages
-          .map(
-            (p, i) =>
-              `<button data-p="${i}"${!esTapa(G.pages, i) && i % 2 && i < G.pages.length - 2 ? ' class="par"' : ''} aria-label="${nombre(G.pages, i)}" title="${nombre(G.pages, i)}"${i === cur ? ' aria-current="page"' : ''}>${mini(p)}</button>`,
-          )
-          .join('') + '<button class="plus" id="padd" aria-label="Añadir página" title="Añadir página">+</button>';
-      $('strip').querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      const t = $('strip'),
+        hay = new Map([...t.querySelectorAll<HTMLElement>('[data-p]')].map((b) => [b.dataset['id'], b])),
+        fin = t.querySelector('.plus'),
+        // Todo lo que decide el dibujo de una miniatura, además de la propia página
+        comun = [tanda, G.pages[0]!.paper, read].join();
+      G.pages.forEach((p, i) => {
+        const b = hay.get(p.id) ?? document.createElement('button'),
+          n = nombre(G.pages, i);
+        hay.delete(p.id);
+        b.dataset['p'] = String(i);
+        b.dataset['id'] = p.id;
+        b.className = !esTapa(G.pages, i) && i % 2 && i < G.pages.length - 2 ? 'par' : '';
+        b.title = n;
+        b.setAttribute('aria-label', n);
+        if (i === cur) b.setAttribute('aria-current', 'page');
+        else b.removeAttribute('aria-current');
+        const clave = JSON.stringify([comun, tapaDe(p), p]);
+        if (puesto.get(b) !== clave) {
+          b.innerHTML = mini(p);
+          puesto.set(b, clave);
+        }
+        if (t.children[i] !== b) t.insertBefore(b, t.children[i] ?? null);
+      });
+      for (const b of hay.values()) b.remove();
+      if (!fin)
+        t.insertAdjacentHTML(
+          'beforeend',
+          '<button class="plus" id="padd" aria-label="Añadir página" title="Añadir página">+</button>',
+        );
+      t.querySelector('[aria-current]')?.scrollIntoView({
+        block: 'nearest',
+        inline: 'nearest',
+        behavior: quieto() ? 'auto' : 'smooth',
+      });
     },
     now ? 0 : 350,
   );
@@ -425,12 +505,15 @@ function size() {
     cs = getComputedStyle(s),
     aw = s.clientWidth - 2 * parseFloat(cs.paddingLeft),
     ah = s.clientHeight - 2 * parseFloat(cs.paddingTop),
-    w = Math.max(90, Math.min(movil() ? aw : aw / 2, (ah * W) / H)) * (movil() ? 1 : 0.95) * zoom;
+    // En píxeles enteros, para que la hoja que gira caiga justo donde estaba
+    w = Math.round(Math.max(90, Math.min(movil() ? aw : aw / 2, (ah * W) / H)) * (movil() ? 1 : 0.95) * zoom),
+    h = Math.round((w * H) / W);
   s.classList.toggle('cerca', zoom > 1);
-  for (const h of hojas) {
-    h.setAttribute('width', String(w));
-    h.setAttribute('height', String((w * H) / W));
+  for (const x of hojas) {
+    x.setAttribute('width', String(w));
+    x.setAttribute('height', String(h));
   }
+  $('libro').style.margin = `${(s.clientHeight - h) % 2}px 0 0 ${s.clientWidth % 2}px`;
   marks();
 }
 new ResizeObserver(size).observe($('stage'));
@@ -676,6 +759,8 @@ alLlegar(() => {
     }
     fit(document.body);
     refresh();
+    // Las muestras de «Añadir» también llevan letras; si no han cambiado, panel() no hace nada
+    if (G && $('inicio').hidden && tab === 'add') panel();
   }, 30);
 });
 /** Ajusta cada muestra a lo que ocupa su dibujo. */
@@ -1087,7 +1172,11 @@ function panel(t?: Vista): void {
   const caja = document.getElementById('f-text') as HTMLTextAreaElement | null,
     cursor = same && caja ? ([caja.selectionStart, caja.selectionEnd] as const) : null;
   if (!same) elegido = false;
-  $('panel').innerHTML = VIEWS[tab]();
+  const h = VIEWS[tab]();
+  // Al pasar de página, «Añadir» y «Mesa» siguen igual
+  if (same && (tab === 'add' || tab === 'mesa') && puesto.get($('panel')) === h) return;
+  $('panel').innerHTML = h;
+  puesto.set($('panel'), h);
   if (cursor) (document.getElementById('f-text') as HTMLTextAreaElement | null)?.setSelectionRange(...cursor);
   $('panel').dataset['v'] = tab + sels;
   if (cursor && elegido) $('que').innerHTML = queMarco();
@@ -1142,7 +1231,7 @@ function go(i: number) {
   abierta = apertura(n, cur);
   sels = [];
   varios = false;
-  if (antes !== abierta && !matchMedia('(prefers-reduced-motion: reduce)').matches) flip(antes, abierta);
+  if (antes !== abierta && !quieto() && !(movil() && zoom > 1)) flip(antes, abierta);
   draw();
   strip(true);
   panel();
