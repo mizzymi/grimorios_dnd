@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512"><title>Grimorios Reimii</title><g transform="rotate(-7 256 256)">
+<path d="M118 66Q85 66 85 105V407Q85 444 127 444H416Q437 444 437 424V386H128Q109 386 109 367V111Q109 94 129 94H415V66Z" fill="#190b24" stroke="#100717" stroke-width="12" stroke-linejoin="round"/>
+<path d="M128 375H427V427H128Q103 427 103 401Q103 375 128 375Z" fill="#f3d9a6" stroke="#24132e" stroke-width="10"/>
+<path d="M135 392H415M135 410H415" fill="none" stroke="#ba8c4c" stroke-width="5"/>
+<path d="M129 66H421Q437 66 437 82V371H129Q108 371 108 391V96Q108 66 129 66Z" fill="#37134e" stroke="#15091e" stroke-width="12" stroke-linejoin="round"/>
+<path d="M132 83H163V354H132Q117 355 117 371V102Q117 83 132 83Z" fill="#572265"/>
+<rect x="177" y="95" width="233" height="250" rx="12" fill="none" stroke="#d6a34a" stroke-width="8"/>
+<path d="M181 95H207Q207 115 181 121M383 95H410V122Q383 122 383 95M177 320Q201 320 201 345H177M385 345Q385 320 410 320V345" fill="#edbc5c"/>
+<circle cx="293" cy="220" r="73" fill="none" stroke="#bd853d" stroke-width="8"/>
+<path d="M293 113Q305 199 310 204Q315 209 400 220Q315 232 310 237Q304 243 293 327Q282 243 276 237Q270 232 186 220Q270 209 276 204Q282 198 293 113Z" fill="#f4cc69"/>
+<path d="M293 113V220H400Q315 209 310 204Q305 199 293 113Z" fill="#ffdf8a"/>
+<path d="M146 154H170M146 278H170" stroke="#c28c42" stroke-width="10" stroke-linecap="round"/>
+<path d="M177 380H217V468L197 452L177 468Z" fill="#9a315a" stroke="#24132e" stroke-width="7" stroke-linejoin="round"/>
+</g></svg>

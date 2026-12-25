@@ -5,7 +5,7 @@ import { ALFABETOS, HABLANTES } from './src/alfabetos/fichas.ts';
 /**
  * Lo que necesitan los buscadores. La dirección pública se da al compilar:
  * SITIO=https://ejemplo.com/grimorios/ npm run build
- * Sin ella no se escriben la dirección canónica, el mapa del sitio ni la imagen para compartir, que deben ser absolutas.
+ * Sin ella no se escriben la dirección canónica, el mapa del sitio ni las imágenes para compartir, que deben ser absolutas.
  */
 function buscadores(): Plugin {
   const sitio = process.env['SITIO'] ? new URL(process.env['SITIO'].replace(/\/*$/, '/')).href : null,
@@ -13,7 +13,7 @@ function buscadores(): Plugin {
     datos = {
       '@context': 'https://schema.org',
       '@type': 'WebApplication',
-      name: 'Taller de grimorios',
+      name: 'Grimorios Reimii',
       description:
         'Editor para crear grimorios de fantasía en idiomas de D&D, con círculos mágicos y símbolos, y descargarlos en PDF.',
       applicationCategory: 'DesignApplication',
@@ -21,7 +21,7 @@ function buscadores(): Plugin {
       inLanguage: 'es',
       offers: { '@type': 'Offer', price: 0, priceCurrency: 'EUR' },
       featureList: [...idiomas.map((i) => `Escritura en ${i}`), 'Círculos mágicos', 'Descarga en PDF'],
-      ...(sitio && { url: sitio, image: sitio + 'compartir.jpg' }),
+      ...(sitio && { url: sitio, image: sitio + 'og-image.jpg' }),
     };
   return {
     name: 'buscadores',
@@ -31,10 +31,11 @@ function buscadores(): Plugin {
         (sitio
           ? `<link rel="canonical" href="${sitio}" />
     <meta property="og:url" content="${sitio}" />
-    <meta property="og:image" content="${sitio}compartir.jpg" />
+    <meta property="og:image" content="${sitio}og-image.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Un grimorio abierto con un conjuro en dracónico y un círculo mágico" />
+    <meta property="og:image:alt" content="Grimorios Reimii: un libro de hechizos morado y dorado en una biblioteca mágica" />
+    <meta name="twitter:image" content="${sitio}twitter-image.jpg" />
     `
           : '') + `<script type="application/ld+json">${JSON.stringify(datos).replace(/</g, '\\u003c')}</script>`,
       ),

@@ -2167,7 +2167,7 @@ function paintMenu() {
     fit($('inicio'));
     if (foco) document.getElementById(foco)?.focus();
   } else
-    $('menu-in').innerHTML = `<h1>Taller de grimorios</h1><div class="mesa">${
+    $('menu-in').innerHTML = `<h1>Grimorios Reimii</h1><div class="mesa">${
       u
         ? `<div><button class="carta" data-m="seguir"><span class="tomo" data-tapa="${u.id}"></span><b>Seguir con el último</b><span>${esc(u.title || 'Sin título')}</span><small>${cuando(u.at)}</small></button>${opciones(u)}</div>`
         : ''

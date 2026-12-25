@@ -1,4 +1,4 @@
-# Taller de grimorios
+# Grimorios Reimii
 
 Web para crear grimorios de fantasía: páginas de pergamino con textos en dracónico, círculos mágicos y símbolos, que se descargan en PDF. Está hecha en TypeScript, sin servidor y sin dependencias en el navegador: todo lo que necesita, también las letras de la interfaz, va en la propia web.
 
@@ -21,7 +21,7 @@ Indica la dirección pública al compilar, para que los buscadores y las redes l
 SITIO=https://ejemplo.com/grimorios/ npm run build
 ```
 
-Con ella se escriben la dirección canónica, la imagen para compartir (`public/compartir.jpg`), `sitemap.xml` y `robots.txt`. Este último solo cuenta si la web está en la raíz del dominio; si está en una carpeta, da de alta el mapa del sitio en Google Search Console.
+Con ella se escriben la dirección canónica, las imágenes para compartir (`public/og-image.jpg` y `public/twitter-image.jpg`), `sitemap.xml` y `robots.txt`. Este último solo cuenta si la web está en la raíz del dominio; si está en una carpeta, da de alta el mapa del sitio en Google Search Console.
 
 ## Qué se descarga y cuándo
 
